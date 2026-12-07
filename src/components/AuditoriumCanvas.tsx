@@ -96,6 +96,7 @@ export const AuditoriumCanvas: React.FC = () => {
       <AuditoriumHUD
         sceneState={sceneState}
         onExit={() => sceneRef.current?.exitToLobby()}
+        onToggleOverview={() => sceneRef.current?.toggleHallOverview()}
       />
 
       {/* =========================================================

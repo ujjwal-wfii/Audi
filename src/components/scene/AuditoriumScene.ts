@@ -19,6 +19,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const gateZ = 32;
+const hallHeight = 15.8;
 const lastRowIndex = ROW_CONFIGS.length - 1;
 const lastRowElevation = ROW_CONFIGS[lastRowIndex].elevation;
 const lastRowEdge = FIRST_ROW_Z + (lastRowIndex + 0.5) * ROW_SPACING;
@@ -40,6 +41,10 @@ const portraitLobby = {
 // 51% of the width at the reference image's 2:1 aspect ratio.
 const seatedPosition = new THREE.Vector3(0, 7.9, 26.5);
 const seatedFocus = new THREE.Vector3(0, 7.9, -8.5);
+const hallOverview = {
+	position: new THREE.Vector3(0, hallHeight - 2.2, gateZ - 2.0),
+	focus: new THREE.Vector3(0, 4, 9),
+};
 const screenWidth = 28;
 const screenHeight = 12.6;
 const stageHeight = 1.2;
@@ -67,9 +72,15 @@ export class AuditoriumScene {
 	private currentState: SceneState = "LOBBY";
 	private mouse = new THREE.Vector2();
 	private currentLookAt = desktopLobby.focus.clone();
+	private seatViewBeforeOverview: { position: THREE.Vector3; focus: THREE.Vector3 } | null = null;
+	private overviewTween: gsap.core.Tween | null = null;
 
 	// 3D Objects & Meshes
 	private tierMeshes: THREE.Mesh[] = [];
+	private audienceMeshes: THREE.InstancedMesh<
+		THREE.BufferGeometry,
+		THREE.MeshStandardMaterial
+	>[] = [];
 	private leftDoorGroup: THREE.Group = new THREE.Group();
 	private rightDoorGroup: THREE.Group = new THREE.Group();
 	private gateHitbox: THREE.Mesh | null = null;
@@ -193,6 +204,7 @@ export class AuditoriumScene {
 		this.buildAuditoriumHall();
 		this.buildEntranceLobby();
 		this.buildSeatingArea(seats);
+		this.buildAudienceHeads(seats);
 
 		// Event listeners
 		this.onWindowResize = this.onWindowResize.bind(this);
@@ -633,12 +645,12 @@ export class AuditoriumScene {
 		const presenterScreen = new CSS3DObject(wrapper);
 
 		presenterScreen.position.set(
-			config.x+1,
+			config.x+0.7,
 			stageHeight + screenHeight / 2,
 			config.z,
 		);
 
-		presenterScreen.rotation.set(0, 0, 0);
+		presenterScreen.rotation.set(0, 0.2, 0);
 
 		const worldScale = screenWidth / cssWidth;
 		presenterScreen.scale.set(worldScale, worldScale, worldScale);
@@ -962,7 +974,7 @@ export class AuditoriumScene {
 	// Assign an sRGB image to its material.map to dress that surface.
 	private buildHallSurfaces() {
 		const halfWidth = 22.5;
-		const height = 15.8;
+		const height = hallHeight;
 		const backZ = -10;
 		const depth = gateZ - backZ;
 		const middleZ = (gateZ + backZ) / 2;
@@ -1076,7 +1088,7 @@ export class AuditoriumScene {
 			for (const side of [-1, 1]) {
 				const instance = plant.clone();
 				instance.name = side < 0 ? "stage-plant-left" : "stage-plant-right";
-				instance.position.set(side * 18.6, -bounds.min.y, -7.8);
+				instance.position.set(side * 19.6, -bounds.min.y, -7.8);
 				this.scene.add(instance);
 			}
 			this.requestRender();
@@ -1257,7 +1269,7 @@ export class AuditoriumScene {
 		// ---------------------------------------------------------
 
 		const velvetMat = new THREE.MeshStandardMaterial({
-			color: 0x62433a,
+			color: 0xB32624,
 			roughness: 0.88,
 			metalness: 0.03,
 		});
@@ -1576,16 +1588,256 @@ export class AuditoriumScene {
 
 	}
 
-	// added camera aspect for mobile portrait
-	private updateCameraForAspect(width: number, height: number) {
-		const aspect = width / height;
+	private buildAudienceHeads(seats: SeatData[]) {
+		// Shuffle a copy so exactly 80% are occupied without changing the seat data.
+		const occupiedSeats = [...seats];
+		for (let i = occupiedSeats.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[occupiedSeats[i], occupiedSeats[j]] = [occupiedSeats[j], occupiedSeats[i]];
+		}
+		occupiedSeats.length = Math.round(seats.length * 0.8);
+		if (occupiedSeats.length === 0) return;
 
-		// Desktop / landscape: keep the original 54° FOV.
+		// Face forward along -Z, matching the rendered seats and the stage.
+		// Narrow the jaw and shape the cheeks, brow, nose and chin in one surface.
+		const shapeHead = (x: number, y: number, z: number) => {
+			const jaw = THREE.MathUtils.smoothstep(y, -1, -0.15);
+			const cheek = Math.exp(-(((y + 0.2) / 0.25) ** 2));
+			const point = new THREE.Vector3(
+				x * 0.172 * (0.82 + 0.18 * jaw) * (1 + 0.035 * cheek),
+				y < -0.55 ? -0.14025 + (y + 0.55) * 0.16 : y * 0.255,
+				z * 0.192 * (0.88 + 0.12 * jaw),
+			);
+			if (z < 0) {
+				const nose = 0.04 * Math.exp(-((x / 0.22) ** 2) - ((y + 0.02) / 0.22) ** 2);
+				const brow = 0.012 * Math.exp(-(((y - 0.28) / 0.13) ** 2));
+				const sockets = 0.009 * Math.exp(
+					-(((Math.abs(x) - 0.42) / 0.2) ** 2) - ((y - 0.12) / 0.13) ** 2,
+				);
+				const chin = 0.012 * Math.exp(-(((y + 0.72) / 0.18) ** 2));
+				point.z -= (-z) ** 6 * (nose + brow + chin - sockets);
+			}
+			return point;
+		};
+		const headGeometry = new THREE.SphereGeometry(1, 16, 12);
+		const headPositions = headGeometry.getAttribute("position");
+		for (let i = 0; i < headPositions.count; i++) {
+			const point = shapeHead(headPositions.getX(i), headPositions.getY(i), headPositions.getZ(i));
+			headPositions.setXYZ(i, point.x, point.y, point.z);
+		}
+		headGeometry.computeVertexNormals();
+
+		// An opaque scalp cap: high forehead, recessed temples, low at the nape.
+		// Taper its last ring into the scalp to avoid a floating helmet edge.
+		const hairSegments = 16;
+		const hairRings = 7;
+		const hairPositions: number[] = [];
+		const hairUvs: number[] = [];
+		const hairIndices: number[] = [];
+		for (let ring = 0; ring <= hairRings; ring++) {
+			for (let segment = 0; segment <= hairSegments; segment++) {
+				const phi = (segment / hairSegments) * Math.PI * 2;
+				const front = Math.max(0, -Math.sin(phi));
+				const back = Math.max(0, Math.sin(phi));
+				const temple = front > 0 ? Math.exp(-(((front - 0.68) / 0.16) ** 2)) : 0;
+				const hairline = 1.72 - 0.56 * front + 0.43 * back - 0.1 * temple
+					+ 0.045 * front ** 10 + 0.018 * Math.cos(phi * 3);
+				const theta = (ring / hairRings) * hairline;
+				const direction = new THREE.Vector3(
+					-Math.cos(phi) * Math.sin(theta),
+					Math.cos(theta),
+					Math.sin(phi) * Math.sin(theta),
+				);
+				const point = shapeHead(direction.x, direction.y, direction.z);
+				point.addScaledVector(direction, ring === hairRings ? 0.004 : 0.012);
+				hairPositions.push(point.x, point.y, point.z);
+				hairUvs.push(segment / hairSegments, 1 - theta / Math.PI);
+				if (ring < hairRings && segment < hairSegments) {
+					const a = ring * (hairSegments + 1) + segment;
+					const b = a + hairSegments + 1;
+					if (ring > 0) hairIndices.push(a, b, a + 1);
+					hairIndices.push(a + 1, b, b + 1);
+				}
+			}
+		}
+		const hairGeometry = new THREE.BufferGeometry();
+		hairGeometry.setAttribute("position", new THREE.Float32BufferAttribute(hairPositions, 3));
+		hairGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(hairUvs, 2));
+		hairGeometry.setIndex(hairIndices);
+		hairGeometry.computeVertexNormals();
+		// Smooth the duplicated UV seam and crown without increasing the mesh size.
+		const hairNormals = hairGeometry.getAttribute("normal");
+		const normal = new THREE.Vector3();
+		for (let ring = 0; ring <= hairRings; ring++) {
+			const first = ring * (hairSegments + 1);
+			const last = first + hairSegments;
+			normal.fromBufferAttribute(hairNormals, first)
+				.add(new THREE.Vector3().fromBufferAttribute(hairNormals, last)).normalize();
+			hairNormals.setXYZ(first, normal.x, normal.y, normal.z);
+			hairNormals.setXYZ(last, normal.x, normal.y, normal.z);
+		}
+		for (let i = 0; i <= hairSegments; i++) hairNormals.setXYZ(i, 0, 1, 0);
+
+		const earGeometry = new THREE.SphereGeometry(1, 8, 6);
+		const earPositions = earGeometry.getAttribute("position");
+		for (let i = 0; i < earPositions.count; i++) {
+			const y = earPositions.getY(i);
+			earPositions.setXYZ(i,
+				earPositions.getX(i) * 0.038 * (0.88 + 0.12 * y),
+				y * 0.068,
+				earPositions.getZ(i) * 0.037 + 0.008 * (1 - y * y),
+			);
+		}
+		earGeometry.computeVertexNormals();
+
+		// Skin parts share one instance transform and material, keeping one draw.
+		const neckHeight = 0.12;
+		const headDrop = 0.24 - neckHeight;
+		// Keep the neck base on the shoulders and lower the whole head onto it.
+		const neckGeometry = new THREE.CylinderGeometry(0.064, 0.082, neckHeight, 8, 1);
+		hairGeometry.translate(0, -headDrop, 0);
+		const skinGeometry = this.createMergedGeometry([
+			{ geometry: headGeometry, position: new THREE.Vector3(0, -headDrop, 0) },
+			{ geometry: neckGeometry, position: new THREE.Vector3(0, -0.42 + neckHeight / 2, 0.035) },
+			...[-1, 1].map((side) => ({
+				geometry: earGeometry,
+				position: new THREE.Vector3(side * 0.166, -0.025 - headDrop, 0.006),
+				rotation: new THREE.Euler(0, side * -0.12, side * -0.08),
+			})),
+		]);
+		for (const geometry of [headGeometry, earGeometry, neckGeometry]) geometry.dispose();
+
+		// A shallow, sloping shirt silhouette; the seat hides its lower half.
+		const shoulderGeometry = new THREE.SphereGeometry(1, 12, 6);
+		const shoulderPositions = shoulderGeometry.getAttribute("position");
+		for (let i = 0; i < shoulderPositions.count; i++) {
+			const x = shoulderPositions.getX(i);
+			const y = shoulderPositions.getY(i);
+			const z = shoulderPositions.getZ(i);
+			shoulderPositions.setXYZ(i,
+				x * 0.33,
+				-0.47 + y * 0.16 - Math.abs(x) * 0.035,
+				z * 0.145 + 0.015,
+			);
+		}
+		shoulderGeometry.computeVertexNormals();
+
+		// One tiny, neutral strand texture shared by every hair instance.
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = 128;
+		const ctx = canvas.getContext("2d");
+		if (ctx) {
+			ctx.fillStyle = "#c6c6c6";
+			ctx.fillRect(0, 0, 128, 128);
+			for (let i = 0; i < 360; i++) {
+				const x = Math.random() * 128;
+				const y = Math.random() * 128;
+				const shade = Math.floor(170 + Math.random() * 65);
+				ctx.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
+				ctx.lineWidth = 0.4 + Math.random() * 0.5;
+				// Wrap strokes horizontally so the cap's UV seam stays unobtrusive.
+				for (const offset of [-128, 0, 128]) {
+					ctx.beginPath();
+					ctx.moveTo(x + offset, y);
+					ctx.quadraticCurveTo(x + offset + 3, y + 7, x + offset + 2, y + 16);
+					ctx.stroke();
+				}
+			}
+		}
+		const hairTexture = new THREE.CanvasTexture(canvas);
+		hairTexture.colorSpace = THREE.SRGBColorSpace;
+		hairTexture.wrapS = THREE.RepeatWrapping;
+		const skinMaterial = new THREE.MeshStandardMaterial({
+			color: 0xffffff,
+			roughness: 0.88,
+			metalness: 0,
+		});
+		const hairMaterial = new THREE.MeshStandardMaterial({
+			color: 0xffffff,
+			map: hairTexture,
+			roughness: 0.94,
+			metalness: 0,
+		});
+		const clothingMaterial = new THREE.MeshStandardMaterial({
+			color: 0xffffff,
+			roughness: 0.98,
+			metalness: 0,
+		});
+		const heads = new THREE.InstancedMesh(skinGeometry, skinMaterial, occupiedSeats.length);
+		const hair = new THREE.InstancedMesh(hairGeometry, hairMaterial, occupiedSeats.length);
+		const shoulders = new THREE.InstancedMesh(shoulderGeometry, clothingMaterial, occupiedSeats.length);
+		heads.name = "audience-heads";
+		hair.name = "audience-hair";
+		shoulders.name = "audience-shoulders";
+
+		const skinColors = [0x6b4230, 0x8d573b, 0xae7651, 0xc68d65, 0xdaa780, 0xedc3a0]
+			.map((color) => new THREE.Color(color));
+		const hairColors = [
+			0x1b1715, 0x30231b, 0x493023, 0x65432c, 0x967044,
+		].map((color) => new THREE.Color(color));
+		const greyHair = new THREE.Color(0x99948e);
+		const clothingColors = [0x24334c, 0x35383e, 0x556059, 0x665048, 0x64434a, 0x877b69]
+			.map((color) => new THREE.Color(color));
+		const skinColor = new THREE.Color();
+		const hairColor = new THREE.Color();
+		const clothingColor = new THREE.Color();
+		const transform = new THREE.Object3D();
+		occupiedSeats.forEach((seat, index) => {
+			const size = 1.02 + Math.random() * 0.16;
+			// Lift the head to expose the neck and shoulder crest above the
+			// ~1.6-high backrest, with the lower shoulders still hidden behind it.
+			transform.position.set(
+				seat.position.x + (Math.random() - 0.5) * 0.08,
+				seat.position.y + 2.06 + (Math.random() - 0.5) * 0.07,
+				seat.position.z - 0.09 + (Math.random() - 0.5) * 0.06,
+			);
+			transform.rotation.set(
+				(Math.random() - 0.5) * 0.12,
+				(Math.random() - 0.5) * 0.3,
+				(Math.random() - 0.5) * 0.14,
+			);
+			transform.scale.set(
+				size * (0.94 + Math.random() * 0.12),
+				size * (0.96 + Math.random() * 0.08),
+				size * (0.94 + Math.random() * 0.12),
+			);
+			transform.updateMatrix();
+			heads.setMatrixAt(index, transform.matrix);
+			hair.setMatrixAt(index, transform.matrix);
+			shoulders.setMatrixAt(index, transform.matrix);
+			skinColor.copy(skinColors[Math.floor(Math.random() * skinColors.length)])
+				.multiplyScalar(0.95 + Math.random() * 0.1);
+			hairColor.copy(Math.random() < 0.08
+				? greyHair
+				: hairColors[Math.floor(Math.random() * hairColors.length)])
+				.multiplyScalar(0.92 + Math.random() * 0.16);
+			heads.setColorAt(index, skinColor);
+			hair.setColorAt(index, hairColor);
+			clothingColor.copy(clothingColors[Math.floor(Math.random() * clothingColors.length)])
+				.multiplyScalar(0.9 + Math.random() * 0.2);
+			shoulders.setColorAt(index, clothingColor);
+		});
+
+		// Three opaque, single-material meshes = three additional main-pass draws.
+		this.audienceMeshes = [heads, hair, shoulders];
+		for (const mesh of this.audienceMeshes) {
+			mesh.castShadow = false;
+			mesh.receiveShadow = false;
+			mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+			mesh.instanceMatrix.needsUpdate = true;
+			if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+			mesh.computeBoundingSphere();
+			this.freezeObjectMatrices(mesh);
+			this.scene.add(mesh);
+		}
+	}
+
+	private getCameraFov(aspect: number, overview = false) {
 		const inHall = this.currentState !== "LOBBY";
-		const framingAspect = inHall ? 2 : this.referenceAspect;
-		const verticalFov = inHall ? 43 : this.referenceFov;
+		const framingAspect = overview ? this.referenceAspect : inHall ? 2 : this.referenceAspect;
+		const verticalFov = overview ? 60 : inHall ? 43 : this.referenceFov;
 		if (aspect >= framingAspect) {
-			this.camera.fov = verticalFov;
+			return verticalFov;
 		} else {
 			// On narrower screens, increase vertical FOV
 			// so the horizontal composition does not become
@@ -1604,11 +1856,61 @@ export class AuditoriumScene {
 				Math.PI;
 
 			// Avoid extreme fisheye distortion.
-			this.camera.fov = Math.min(mobileFov, 110);
+			return Math.min(mobileFov, 110);
 		}
+	}
 
+	private updateCameraForAspect(width: number, height: number) {
+		const aspect = width / height;
+		const overview = this.currentState === "OVERVIEW" || this.currentState === "TO_OVERVIEW";
+		this.camera.fov = this.getCameraFov(aspect, overview);
 		this.camera.aspect = aspect;
 		this.camera.updateProjectionMatrix();
+	}
+
+	public toggleHallOverview() {
+		if (this.isDestroyed || (this.currentState !== "SEATED" && this.currentState !== "OVERVIEW")) return;
+		const returning = this.currentState === "OVERVIEW";
+		if (!returning) {
+			this.seatViewBeforeOverview = {
+				position: this.camera.position.clone(),
+				focus: this.currentLookAt.clone(),
+			};
+		}
+		const destination = returning ? this.seatViewBeforeOverview : hallOverview;
+		if (!destination) return;
+		const startPosition = this.camera.position.clone();
+		const startFocus = this.currentLookAt.clone();
+		const progress = { value: 0 };
+		this.currentState = returning ? "TO_SEAT" : "TO_OVERVIEW";
+		this.callbacks.onStateChange(this.currentState);
+		this.startContinuousRendering();
+		this.overviewTween = gsap.to(progress, {
+			value: 1,
+			duration: 2.2,
+			ease: "power2.inOut",
+			onUpdate: () => {
+				this.camera.position.lerpVectors(startPosition, destination.position, progress.value);
+				this.currentLookAt.lerpVectors(startFocus, destination.focus, progress.value);
+				// Recalculate both ends for the current aspect if the device resizes.
+				this.camera.fov = THREE.MathUtils.lerp(
+					this.getCameraFov(this.camera.aspect, returning),
+					this.getCameraFov(this.camera.aspect, !returning),
+					progress.value,
+				);
+				this.camera.updateProjectionMatrix();
+			},
+			onComplete: () => {
+				this.camera.position.copy(destination.position);
+				this.currentLookAt.copy(destination.focus);
+				this.overviewTween = null;
+				this.currentState = returning ? "SEATED" : "OVERVIEW";
+				if (returning) this.seatViewBeforeOverview = null;
+				this.callbacks.onStateChange(this.currentState);
+				this.stopContinuousRendering();
+				this.requestRender();
+			},
+		});
 	}
 
 	/* -------------------------------------------------------------
@@ -1735,7 +2037,8 @@ export class AuditoriumScene {
 	}
 
 	public exitToLobby() {
-		if (this.currentState !== "SEATED") return;
+		if (this.currentState !== "SEATED" && this.currentState !== "OVERVIEW") return;
+		this.seatViewBeforeOverview = null;
 		// Release the live screens as the lobby transition begins.
 		this.stopYouTubeVideo();
 		this.stopPresenterVideo();
@@ -2042,6 +2345,9 @@ export class AuditoriumScene {
 
 	public destroy() {
 		this.isDestroyed = true;
+		this.overviewTween?.kill();
+		this.overviewTween = null;
+		this.seatViewBeforeOverview = null;
 		if (this.animationFrameId !== null) {
 			cancelAnimationFrame(this.animationFrameId);
 		}
@@ -2064,6 +2370,18 @@ export class AuditoriumScene {
 				this.cssRenderer.domElement,
 			);
 		}
+
+		const audienceMaterials = new Set(this.audienceMeshes.map((mesh) => mesh.material));
+		for (const mesh of this.audienceMeshes) {
+			mesh.removeFromParent();
+			mesh.dispose();
+			mesh.geometry.dispose();
+		}
+		for (const material of audienceMaterials) {
+			material.map?.dispose();
+			material.dispose();
+		}
+		this.audienceMeshes = [];
 
 		this.ceilingTexture?.dispose();
 		this.sideWallTexture?.dispose();
