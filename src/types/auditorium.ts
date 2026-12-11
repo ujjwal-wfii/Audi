@@ -1,4 +1,4 @@
-export type SceneState = 'LOBBY' | 'ENTERING' | 'SEATED' | 'CHANGING_SEAT' | 'OVERVIEW';
+export type SceneState = 'LOBBY' | 'ENTERING' | 'SEATED' | 'CHANGING_SEAT' | 'OVERVIEW' | 'TO_OVERVIEW' | 'TO_SEAT';
 
 export type PovPosition = 'LEFT' | 'CENTER' | 'RIGHT';
 
