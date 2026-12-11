@@ -4,7 +4,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import hallLayoutJson from "@/lib/expo/layout/hall-layout.json";
 import type {
 	HallLayout,
 	Stall,
@@ -20,8 +19,6 @@ import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import Ceiling from "./Ceiling";
 import StallProximityTracker from "../stalls/StallProximityTracker";
 import { interactionStore } from "@/lib/expo/stall-interactivity/interactionStore";
-
-const layout = hallLayoutJson as unknown as HallLayout;
 const HALL_WALL_TEXTURE_URL =
 	"/textures/walls/Geometric Exhibition Hall Wall.png";
 // "/textures/walls/front end wall3.jpeg";
@@ -94,10 +91,14 @@ function circleHitsRect(x: number, z: number, radius: number, rect: Rect) {
 	return (x - nearestX) ** 2 + (z - nearestZ) ** 2 < radius ** 2;
 }
 
-function StallBlock({ stall }: { stall: Stall }) {
+function StallBlock({ stall, layout }: { stall: Stall; layout: HallLayout }) {
 	const [width, height, depth] = layout.stall_sizes[stall.type];
 	const [x, , z] = stall.center;
-	const frontDirection = explicitStallFrontDirections[stall.id];
+	const frontDirection =
+		explicitStallFrontDirections[stall.id] ??
+		(stall.entrance_direction.toLowerCase().includes("negative")
+			? "negative-z"
+			: "positive-z");
 	const rotationY = frontDirection === "negative-z" ? Math.PI : 0;
 	const props: StallVisualProps = {
 		stall,
@@ -301,7 +302,7 @@ function Wall({
 	);
 }
 
-function HallWalls() {
+function HallWalls({ layout }: { layout: HallLayout }) {
 	const { min, max } = layout.hall;
 	const wallHeight = layout.hall.ceiling_height;
 	const width = max.x - min.x;
@@ -423,7 +424,7 @@ function HallFloorTexture({
 const ACCELERATION = 10; // higher = snappier start/stop
 const TURN_SPEED = 1.8; // rad/s for arrow-key turning
 
-function PlayerController() {
+function PlayerController({ layout }: { layout: HallLayout }) {
 	const playerRef = useRef<THREE.Group>(null);
 	const keys = useRef<Record<string, boolean>>({});
 	const yaw = useRef(0);
@@ -439,7 +440,7 @@ function PlayerController() {
 				minZ: stall.footprint_z[0],
 				maxZ: stall.footprint_z[1],
 			})),
-		[],
+		[layout.stalls],
 	);
 
 	// Mouse look
@@ -602,7 +603,17 @@ function PlayerController() {
 	useEffect(() => {
 		const [x, y, z] = layout.player_spawn.position;
 		playerRef.current?.position.set(x, y, z);
-	}, []);
+		yaw.current = layout.player_spawn.facing
+			.toLowerCase()
+			.includes("positive")
+			? Math.PI
+			: 0;
+		pitch.current = -0.08;
+		velocity.current.set(0, 0);
+		keys.current = {};
+		camera.position.set(x, y + EYE_HEIGHT, z);
+		camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
+	}, [camera, layout]);
 
 	useFrame((_, rawDelta) => {
 		const player = playerRef.current;
@@ -712,7 +723,8 @@ function PlayerController() {
 		</group>
 	);
 }
-export default function HallScene() {
+
+export default function HallScene({ layout }: { layout: HallLayout }) {
 	const floorSize = layout.hall.floor_size;
 	const floorCenter = layout.hall.floor_center;
 
@@ -733,20 +745,22 @@ export default function HallScene() {
 			<StallProximityTracker
 				stalls={layout.stalls}
 				frontOf={(s) =>
-					explicitStallFrontDirections[s.id] === "negative-z" ? -1 : 1
+					explicitStallFrontDirections[s.id] === "negative-z" ||
+					s.entrance_direction.toLowerCase().includes("negative")
+						? -1
+						: 1
 				}
-				debug
 			/>
 
 			{layout.paths.map((path) => (
 				<PathRegion key={path.id} path={path} />
 			))}
 			{layout.stalls.map((stall) => (
-				<StallBlock key={stall.id} stall={stall} />
+				<StallBlock key={stall.id} stall={stall} layout={layout} />
 			))}
-			<HallWalls />
-			<Ceiling hall={hallLayoutJson.hall} />
-			<PlayerController />
+			<HallWalls layout={layout} />
+			<Ceiling hall={layout.hall} />
+			<PlayerController layout={layout} />
 		</>
 	);
 }

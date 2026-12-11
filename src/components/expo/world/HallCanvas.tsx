@@ -4,6 +4,10 @@ import { Canvas } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import HallScene from "./HallScene";
 import StallInteractionOverlay from "../stalls/StallInteractionOverlay";
+import hallLayoutJson from "@/lib/expo/layout/hall-layout.json";
+import type { HallLayout } from "@/lib/expo/layout/schema";
+
+const hallLayout = hallLayoutJson as unknown as HallLayout;
 
 type ControlKey = "arrowup" | "arrowdown" | "a" | "d";
 
@@ -181,7 +185,7 @@ export default function HallCanvas() {
 				style={{ touchAction: "none" }}
 			>
 				<Suspense fallback={null}>
-					<HallScene />
+					<HallScene layout={hallLayout} />
 				</Suspense>
 			</Canvas>
 		</main>

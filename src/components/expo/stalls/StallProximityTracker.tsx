@@ -14,6 +14,7 @@ type LayoutStall = {
 	type: string;
 	footprint_x: number[];
 	footprint_z: number[];
+	entrance_direction: string;
 };
 
 type Props = {
@@ -88,12 +89,7 @@ export default function StallProximityTracker({
 						raycast={() => null}
 					>
 						<planeGeometry args={[w, ENTER_DISTANCE]} />
-						<meshBasicMaterial
-							color="#14b8a6"
-							transparent
-							opacity={0.35}
-							depthWrite={false}
-						/>
+						<meshBasicMaterial />
 					</mesh>
 				);
 			})}

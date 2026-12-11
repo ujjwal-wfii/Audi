@@ -5,7 +5,7 @@
  * (plus a small side margin) and ENTER_DISTANCE deep, measured from the front edge.
  */
 export const ENTER_DISTANCE = 2; // metres from the stall front to start interacting
-export const EXIT_DISTANCE = 4; // metres to lose it again (hysteresis, stops flicker)
+export const EXIT_DISTANCE = 1.5; // metres to lose it again (hysteresis, stops flicker)
 export const SIDE_MARGIN = 0.5; // metres beyond the stall's left/right edges
 const SWITCH_ADVANTAGE = 0.75; // a different stall must be this much closer to steal focus
 
