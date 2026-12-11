@@ -109,7 +109,7 @@ const ZONES: Zone[] = [
 		title: "Gaming Zone",
 		description:
 			"Take a break with quick games and a bit of friendly competition.",
-		href: "/hangout/gaming-zone",
+		href: "/hangout/gaming",
 		cta: "Enter Gaming Zone",
 		tint: "from-emerald-100 via-teal-50 to-cyan-100",
 		iconColor: "text-emerald-600",
