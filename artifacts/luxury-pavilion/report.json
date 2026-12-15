@@ -1,0 +1,61 @@
+{
+  "ready": true,
+  "report": {
+    "architecture": {
+      "triangles": 1760,
+      "drawCalls": 8
+    },
+    "furniture": {
+      "triangles": 0,
+      "drawCalls": 0
+    },
+    "importedFurniture": {
+      "triangles": 0,
+      "drawCalls": 0
+    },
+    "localBounds": {
+      "isBox3": true,
+      "min": {
+        "x": -5,
+        "y": 0,
+        "z": -3
+      },
+      "max": {
+        "x": 5,
+        "y": 4.5,
+        "z": 3
+      }
+    },
+    "worldBounds": {
+      "isBox3": true,
+      "min": {
+        "x": -24,
+        "y": 0,
+        "z": 23
+      },
+      "max": {
+        "x": -14,
+        "y": 4.5,
+        "z": 29
+      }
+    },
+    "withinBounds": true,
+    "lights": 0,
+    "shadowObjects": 0
+  },
+  "actual": {
+    "frame": 1,
+    "calls": 8,
+    "triangles": 1760,
+    "points": 0,
+    "lines": 0
+  },
+  "sources": {
+    "lounge-left": "empty",
+    "lounge-back": "empty",
+    "lounge-right": "empty",
+    "coffee-table": "empty",
+    "plant-left": "empty",
+    "plant-right": "empty"
+  }
+}
