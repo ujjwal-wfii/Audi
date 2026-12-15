@@ -2,6 +2,7 @@ import { RoundedBox, Text, useTexture } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
+// import ZoneOutlines from "../../../stall/ZoneoutLines";
 
 export default function LargeStall({
 	stall,
@@ -15,25 +16,10 @@ export default function LargeStall({
 	const backZ = -depth / 2;
 	const leftX = -width / 2;
 	const rightX = width / 2;
-	// const tableTexture = useTexture(
-	// 	"/textures/silver_oak_veneer_02_diff_1k.jpg",
-	// );
-	// const bumpTexture = useTexture("/textures/silver_oak_veneer_02_disp_1k.png");
-	// const woodTexture = useMemo(() => {
-	// 	const texture = tableTexture.clone();
-	// 	const bump = bumpTexture.clone();
-	// 	texture.wrapS = THREE.RepeatWrapping;
-	// 	texture.wrapT = THREE.RepeatWrapping;
-	// 	texture.repeat.set(1.6, 1);
-	// 	texture.colorSpace = THREE.SRGBColorSpace;
-	// 	bump.wrapS = THREE.RepeatWrapping;
-	// 	bump.wrapT = THREE.RepeatWrapping;
-	// 	bump.repeat.set(1.6, 1);
-	// 	return { texture, bump };
-	// }, [bumpTexture, tableTexture]);
 
 	return (
 		<group rotation={[0, rotationY, 0]}>
+			{/* <ZoneOutlines /> */}
 			{/* Back wall */}
 			<mesh position={[0, wallHeight / 2, backZ + 0.05]}>
 				<boxGeometry args={[width, wallHeight, 0.1]} />
