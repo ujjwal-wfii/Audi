@@ -110,13 +110,15 @@ export default function HallCanvas() {
 				</p>
 			</div> */}
 
-			<button
-				type="button"
-				className="absolute right-3 top-3 z-20 rounded-xl border border-white/25 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur sm:right-4 sm:top-4 sm:px-4 sm:py-3 lg:hidden"
-				onClick={toggleFullscreen}
-			>
-				{isFullscreen ? "Exit full screen" : "Full screen"}
-			</button>
+			<div className="absolute right-3 top-3 z-20 sm:right-4 sm:top-4">
+				<button
+					type="button"
+					className="rounded-xl border border-white/25 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur sm:px-4 sm:py-3 lg:hidden"
+					onClick={toggleFullscreen}
+				>
+					{isFullscreen ? "Exit full screen" : "Full screen"}
+				</button>
+			</div>
 
 			<div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-slate-300 sm:bottom-4 sm:left-4">
 				<span className="hidden lg:inline">
@@ -124,7 +126,7 @@ export default function HallCanvas() {
 					to walk · Shift to run
 				</span>
 				<span className="lg:hidden">
-					Drag to look · use the arrows to walk
+					Drag to look · arrows to walk
 				</span>
 			</div>
 

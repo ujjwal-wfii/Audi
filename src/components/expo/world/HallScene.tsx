@@ -91,7 +91,13 @@ function circleHitsRect(x: number, z: number, radius: number, rect: Rect) {
 	return (x - nearestX) ** 2 + (z - nearestZ) ** 2 < radius ** 2;
 }
 
-function StallBlock({ stall, layout }: { stall: Stall; layout: HallLayout }) {
+function StallBlock({
+	stall,
+	layout,
+}: {
+	stall: Stall;
+	layout: HallLayout;
+}) {
 	const [width, height, depth] = layout.stall_sizes[stall.type];
 	const [x, , z] = stall.center;
 	const frontDirection =
@@ -756,7 +762,11 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 				<PathRegion key={path.id} path={path} />
 			))}
 			{layout.stalls.map((stall) => (
-				<StallBlock key={stall.id} stall={stall} layout={layout} />
+				<StallBlock
+					key={stall.id}
+					stall={stall}
+					layout={layout}
+				/>
 			))}
 			<HallWalls layout={layout} />
 			<Ceiling hall={layout.hall} />
