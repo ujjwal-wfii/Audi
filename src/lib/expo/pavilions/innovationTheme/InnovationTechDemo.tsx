@@ -1,331 +1,114 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import {
-	createDemoScreenTexture,
-	type DemoScreenConfig,
-} from "./InnovationTextures";
+import ExpoModel from "@/components/expo/world/ExpoModel";
 
 const DECK_HEIGHT = 0.15;
-type TechMaterialSet = {
-	white: THREE.MeshStandardMaterial;
-	oak: THREE.MeshStandardMaterial;
-	charcoal: THREE.MeshStandardMaterial;
-	steel: THREE.MeshStandardMaterial;
-	bezel: THREE.MeshStandardMaterial;
-};
-
-const pedestalScreens: Array<{
-	x: number;
-	z: number;
-	rotationY: number;
-	screen: DemoScreenConfig;
-}> = [
-	{
-		x: 1.62,
-		z: 1.92,
-		rotationY: -0.35,
-		screen: {
-			tag: "01 · Spatial OS",
-			title: "Digital Twin Engine",
-			subtitle: "Real-time 3D facility telemetry",
-			accentHex: "#38bdf8",
-		},
-	},
-	{
-		x: 2.66,
-		z: 1.92,
-		rotationY: -0.25,
-		screen: {
-			tag: "02 · Neural Twin",
-			title: "Predictive Core",
-			subtitle: "Autonomous flow optimization",
-			accentHex: "#a78bfa",
-		},
-	},
-	{
-		x: 1.62,
-		z: 0.65,
-		rotationY: -0.45,
-		screen: {
-			tag: "03 · Edge Vision",
-			title: "OpticSense Node",
-			subtitle: "Sub-millisecond spatial tracking",
-			accentHex: "#34d399",
-		},
-	},
-	{
-		x: 2.66,
-		z: 0.65,
-		rotationY: -0.3,
-		screen: {
-			tag: "04 · Holocore",
-			title: "Volumetric Mesh",
-			subtitle: "Zero-latency collaborative render",
-			accentHex: "#fbbf24",
-		},
-	},
+const OUTDOOR_TABLE_POSITION: [number, number, number] = [
+	3.35,
+	DECK_HEIGHT,
+	1.4,
 ];
+const OUTDOOR_CHAIR_MODEL_URL =
+	"/models/exhibition/white_chair_triangle_legs.glb";
+const OUTDOOR_TABLE_MODEL_URL = "/models/exhibition/round_base_table.glb";
+const OUTDOOR_SHELF_MODEL_URL = "/models/exhibition/3tier-shelf-draco.glb";
+const OUTDOOR_CHAIR_COUNT = 4;
+const OUTDOOR_CHAIR_RADIUS = 0.92;
 
-const STOOL_POSITIONS: Array<[number, number]> = [
-	[3.56, 0.56],
-	[3.56, 1.0],
-	[3.56, 1.69],
-	[3.56, 2.13],
-];
-
-const wallScreenConfig = (suite: number, bay: number): DemoScreenConfig => ({
-	tag: `Suite 0${suite}`,
-	title: bay === 0 ? "Cloud Grid" : "Edge Studio",
-	subtitle: "Live Architecture Telemetry",
-	accentHex: bay === 0 ? "#38bdf8" : "#34d399",
-	mode: "wall",
-});
-
-function DemoScreen({
-	position,
-	rotation = [0, 0, 0],
-	size,
-	config,
-}: {
-	position: [number, number, number];
-	rotation?: [number, number, number];
-	size: [number, number];
-	config: DemoScreenConfig;
-}) {
-	const texture = useMemo(() => createDemoScreenTexture(config), [config]);
-	const material = useMemo(
-		() =>
-			new THREE.MeshStandardMaterial({
-				color: "#ffffff",
-				map: texture,
-				roughness: config.mode === "wall" ? 0.22 : 0.2,
-			}),
-		[config.mode, texture],
-	);
-	useEffect(
-		() => () => {
-			material.dispose();
-			texture?.dispose();
-		},
-		[material, texture],
-	);
-
-	return (
-		<mesh position={position} rotation={rotation} material={material}>
-			<planeGeometry args={size} />
-		</mesh>
-	);
-}
+const chairPlacements = Array.from(
+	{ length: OUTDOOR_CHAIR_COUNT },
+	(_, index) => {
+		const angle = (index / OUTDOOR_CHAIR_COUNT) * Math.PI * 2;
+		const x = Math.sin(angle) * OUTDOOR_CHAIR_RADIUS;
+		const z = Math.cos(angle) * OUTDOOR_CHAIR_RADIUS;
+		return { x, z, rotationY: Math.atan2(-x, -z) };
+	},
+);
 
 export default function InnovationTechDemo() {
-	const materials = useMemo(
-		() => ({
-			white: new THREE.MeshStandardMaterial({
-				color: "#f4f4f1",
-				roughness: 0.42,
-				metalness: 0.04,
-			}),
-			oak: new THREE.MeshStandardMaterial({
-				color: "#c9a171",
-				roughness: 0.48,
-			}),
-			charcoal: new THREE.MeshStandardMaterial({
-				color: "#2a2c2f",
-				roughness: 0.58,
-				metalness: 0.08,
-			}),
-			steel: new THREE.MeshStandardMaterial({
-				color: "#cbd5e1",
-				roughness: 0.28,
-				metalness: 0.82,
-			}),
-			bezel: new THREE.MeshStandardMaterial({
-				color: "#16181c",
-				roughness: 0.35,
-				metalness: 0.25,
-			}),
-		}),
-		[],
-	);
-	useEffect(
-		() => () => {
-			Object.values(materials).forEach((material) => material.dispose());
-		},
-		[materials],
-	);
-
 	return (
 		<group name="innovation-tech-demo">
-			{/* {[0.78, 1.91].map((z, bayIndex) => (
-				<group key={`media-bay-${z}`}>
-					<mesh
-						position={[4.46, DECK_HEIGHT + 1.24, z]}
-						material={materials.white}
-						castShadow
-						receiveShadow
-					>
-						<boxGeometry args={[0.06, 2.48, 0.94]} />
-					</mesh>
-					{[-0.23, 0.23].map((zOffset, screenIndex) => (
-						<group
-							key={zOffset}
-							position={[4.415, DECK_HEIGHT + 1.66, z + zOffset]}
-						>
-							<mesh material={materials.bezel} castShadow>
-								<boxGeometry args={[0.036, 0.42, 0.4]} />
-							</mesh>
-							<DemoScreen
-								position={[-0.02, 0, 0]}
-								rotation={[0, -Math.PI / 2, 0]}
-								size={[0.36, 0.38]}
-								config={wallScreenConfig(
-									bayIndex * 2 + screenIndex + 1,
-									bayIndex,
-								)}
-							/>
-						</group>
-					))}
-					<group position={[4.02, DECK_HEIGHT, z]}>
-						<mesh
-							position={[0, 0.03, 0]}
-							material={materials.charcoal}
-						>
-							<boxGeometry args={[0.42, 0.06, 0.84]} />
-						</mesh>
-						<mesh
-							position={[0, 0.51, 0]}
-							material={materials.oak}
-							castShadow
-							receiveShadow
-						>
-							<boxGeometry args={[0.46, 0.9, 0.88]} />
-						</mesh>
-						<mesh
-							position={[0, 0.98, 0]}
-							material={materials.white}
-						>
-							<boxGeometry args={[0.5, 0.04, 0.92]} />
-						</mesh>
-						<mesh
-							position={[-0.04, 1.12, 0]}
-							rotation={[-0.45, -Math.PI / 2, 0]}
-							material={materials.bezel}
-						>
-							<boxGeometry args={[0.28, 0.36, 0.022]} />
-						</mesh>
-					</group>
-				</group>
-			))} */}
-
-			{/* <mesh
-				position={[4.24, DECK_HEIGHT + 1.54, 2.38]}
-				material={materials.bezel}
-				castShadow
-			>
-				<boxGeometry args={[0.52, 0.88, 0.038]} />
-			</mesh> */}
-			{/* <DemoScreen
-				position={[4.24, DECK_HEIGHT + 1.54, 2.36]}
-				rotation={[0, Math.PI, 0]}
-				size={[0.48, 0.82]}
-				config={{
-					tag: "Live Benchmark",
-					title: "99.98% Uptime",
-					subtitle: "Global Pavilion Telemetry",
-					accentHex: "#ffd9a0",
-					mode: "wall",
-				}}
-			/> */}
-
-			<HighStools materials={materials} />
+			<Suspense fallback={null}>
+				<ExpoModel
+					url={OUTDOOR_TABLE_MODEL_URL}
+					position={OUTDOOR_TABLE_POSITION}
+					height={0.74}
+				/>
+				<OutdoorChairInstances />
+			</Suspense>
 		</group>
 	);
 }
 
-function HighStools({ materials }: { materials: TechMaterialSet }) {
-	const baseRef = useRef<THREE.InstancedMesh>(null);
-	const stemRef = useRef<THREE.InstancedMesh>(null);
-	const seatRef = useRef<THREE.InstancedMesh>(null);
-	const ringRef = useRef<THREE.InstancedMesh>(null);
-	const geometries = useMemo(
-		() => ({
-			base: new THREE.CylinderGeometry(0.18, 0.19, 0.018, 20),
-			stem: new THREE.CylinderGeometry(0.018, 0.022, 0.68, 12),
-			seat: new THREE.CylinderGeometry(0.15, 0.17, 0.045, 20),
-			ring: new THREE.TorusGeometry(0.13, 0.01, 8, 20),
-		}),
-		[],
-	);
-	useLayoutEffect(() => {
-		const dummy = new THREE.Object3D();
-		STOOL_POSITIONS.forEach(([x, z], index) => {
-			dummy.rotation.set(0, 0, 0);
-			dummy.position.set(x, DECK_HEIGHT + 0.009, z);
-			dummy.updateMatrix();
-			baseRef.current?.setMatrixAt(index, dummy.matrix);
+function OutdoorChairInstances() {
+	const { scene } = useGLTF(OUTDOOR_CHAIR_MODEL_URL, "/draco/");
+	const instances = useMemo(() => {
+		scene.updateWorldMatrix(true, true);
+		const bounds = new THREE.Box3().setFromObject(scene);
+		const center = bounds.getCenter(new THREE.Vector3());
+		const scale = 0.88 / bounds.getSize(new THREE.Vector3()).y;
+		const normalize = new THREE.Matrix4()
+			.makeScale(scale, scale, scale)
+			.multiply(
+				new THREE.Matrix4().makeTranslation(
+					-center.x,
+					-bounds.min.y,
+					-center.z,
+				),
+			);
+		const placement = new THREE.Matrix4();
+		const modelMatrix = new THREE.Matrix4();
+		const parts: THREE.InstancedMesh[] = [];
 
-			dummy.position.set(x, DECK_HEIGHT + 0.35, z);
-			dummy.updateMatrix();
-			stemRef.current?.setMatrixAt(index, dummy.matrix);
+		scene.traverse((object) => {
+			if (!(object instanceof THREE.Mesh)) return;
 
-			dummy.position.set(x, DECK_HEIGHT + 0.7, z);
-			dummy.updateMatrix();
-			seatRef.current?.setMatrixAt(index, dummy.matrix);
+			const mesh = new THREE.InstancedMesh(
+				object.geometry,
+				object.material,
+				chairPlacements.length,
+			);
+			mesh.name = `${object.name || "outdoor-chair"}-instances`;
+			mesh.castShadow = object.castShadow;
+			mesh.receiveShadow = object.receiveShadow;
+			const normalizedMesh = normalize
+				.clone()
+				.multiply(object.matrixWorld);
 
-			dummy.rotation.set(Math.PI / 2, 0, 0);
-			dummy.position.set(x, DECK_HEIGHT + 0.22, z);
-			dummy.updateMatrix();
-			ringRef.current?.setMatrixAt(index, dummy.matrix);
+			chairPlacements.forEach((chair, index) => {
+				placement.makeRotationY(chair.rotationY);
+				placement.setPosition(chair.x, 0, chair.z);
+				modelMatrix.multiplyMatrices(placement, normalizedMesh);
+				mesh.setMatrixAt(index, modelMatrix);
+			});
+			mesh.instanceMatrix.needsUpdate = true;
+			mesh.computeBoundingSphere();
+			parts.push(mesh);
 		});
-		[baseRef, stemRef, seatRef, ringRef].forEach((ref) => {
-			if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
-		});
-	}, []);
+
+		return parts;
+	}, [scene]);
+
 	useEffect(
-		() => () => {
-			Object.values(geometries).forEach((geometry) => geometry.dispose());
-		},
-		[geometries],
+		() => () => instances.forEach((mesh) => mesh.dispose()),
+		[instances],
 	);
 
 	return (
-		<>
-			<instancedMesh
-				ref={baseRef}
-				args={[
-					geometries.base,
-					materials.charcoal,
-					STOOL_POSITIONS.length,
-				]}
-				receiveShadow
-			/>
-			<instancedMesh
-				ref={stemRef}
-				args={[
-					geometries.stem,
-					materials.steel,
-					STOOL_POSITIONS.length,
-				]}
-			/>
-			<instancedMesh
-				ref={seatRef}
-				args={[
-					geometries.seat,
-					materials.white,
-					STOOL_POSITIONS.length,
-				]}
-				castShadow
-			/>
-			<instancedMesh
-				ref={ringRef}
-				args={[
-					geometries.ring,
-					materials.steel,
-					STOOL_POSITIONS.length,
-				]}
-			/>
-		</>
+		<group
+			name="innovation-outdoor-chair-instances"
+			position={OUTDOOR_TABLE_POSITION}
+		>
+			{instances.map((mesh) => (
+				<primitive key={mesh.uuid} object={mesh} dispose={null} />
+			))}
+		</group>
 	);
 }
+
+useGLTF.preload(OUTDOOR_CHAIR_MODEL_URL, "/draco/");
+useGLTF.preload(OUTDOOR_TABLE_MODEL_URL, "/draco/");
+useGLTF.preload(OUTDOOR_SHELF_MODEL_URL, "/draco/");

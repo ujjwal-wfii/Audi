@@ -65,9 +65,7 @@ function VipChairs({
 			dummy.updateMatrix();
 			seatRef.current?.setMatrixAt(index, dummy.matrix);
 
-			offset
-				.set(0, 0.67, -0.19)
-				.applyAxisAngle(yAxis, chair.rotationY);
+			offset.set(0, 0.67, -0.19).applyAxisAngle(yAxis, chair.rotationY);
 			dummy.position.set(
 				chair.x + offset.x,
 				offset.y,
@@ -102,16 +100,11 @@ function VipChairs({
 			rightArmRef.current?.setMatrixAt(index, dummy.matrix);
 		});
 
-		[
-			baseRef,
-			stemRef,
-			seatRef,
-			backRef,
-			leftArmRef,
-			rightArmRef,
-		].forEach((ref) => {
-			if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
-		});
+		[baseRef, stemRef, seatRef, backRef, leftArmRef, rightArmRef].forEach(
+			(ref) => {
+				if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
+			},
+		);
 	}, []);
 
 	useEffect(
@@ -156,11 +149,7 @@ function VipChairs({
 	);
 }
 
-function VipMediaSlats({
-	material,
-}: {
-	material: THREE.MeshStandardMaterial;
-}) {
+function VipMediaSlats({ material }: { material: THREE.MeshStandardMaterial }) {
 	const count = 42;
 	const meshRef = useRef<THREE.InstancedMesh>(null);
 	const geometry = useMemo(
@@ -301,10 +290,7 @@ export default function InnovationVipRoom() {
 	const frostHeight = 0.74;
 
 	return (
-		<group
-			name="innovation-vip-meeting-room"
-			position={ROOM_CENTER}
-		>
+		<group name="innovation-vip-meeting-room" position={ROOM_CENTER}>
 			<mesh
 				position={[0, 2.675, 0]}
 				material={materials.charcoal}
@@ -313,12 +299,10 @@ export default function InnovationVipRoom() {
 			>
 				<boxGeometry args={[ROOM_SIZE, 0.75, ROOM_SIZE]} />
 			</mesh>
-			<mesh
-				position={[0, 3.025, 0]}
-				material={materials.white}
-				castShadow
-			>
-				<boxGeometry args={[ROOM_SIZE + 0.04, 0.05, ROOM_SIZE + 0.04]} />
+			<mesh position={[0, 3.1, 0]} material={materials.white} castShadow>
+				<boxGeometry
+					args={[ROOM_SIZE + 0.04, 0.05, ROOM_SIZE + 0.04]}
+				/>
 			</mesh>
 			{[-1, 1].flatMap((xSide) =>
 				[-1, 1].map((zSide) => (
@@ -342,11 +326,10 @@ export default function InnovationVipRoom() {
 					position={wall.position}
 					rotation={[0, wall.rotationY, 0]}
 				>
-					<mesh
-						position={[0, 0, 0]}
-						material={materials.glass}
-					>
-						<planeGeometry args={[WALL_SPAN, CLEAR_HEIGHT - 0.072]} />
+					<mesh position={[0, 0, 0]} material={materials.glass}>
+						<planeGeometry
+							args={[WALL_SPAN, CLEAR_HEIGHT - 0.072]}
+						/>
 					</mesh>
 					<mesh
 						position={[0, -CLEAR_HEIGHT / 2 + 0.018, 0]}
@@ -361,36 +344,61 @@ export default function InnovationVipRoom() {
 						<boxGeometry args={[WALL_SPAN, 0.036, 0.046]} />
 					</mesh>
 					<mesh
-						position={[0, frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2, 0.006]}
+						position={[
+							0,
+							frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2,
+							0.006,
+						]}
 						material={materials.frost}
 					>
-						<planeGeometry args={[WALL_SPAN - 0.004, frostHeight]} />
+						<planeGeometry
+							args={[WALL_SPAN - 0.004, frostHeight]}
+						/>
 					</mesh>
 					<mesh
-						position={[0, frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2, -0.006]}
+						position={[
+							0,
+							frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2,
+							-0.006,
+						]}
 						material={materials.frost}
 					>
-						<planeGeometry args={[WALL_SPAN - 0.004, frostHeight]} />
+						<planeGeometry
+							args={[WALL_SPAN - 0.004, frostHeight]}
+						/>
 					</mesh>
 				</group>
 			))}
 
 			<group position={[WALL_OFFSET, 0, 0]}>
-				<group position={[0, CLEAR_HEIGHT / 2, -0.594]} rotation={[0, -Math.PI / 2, 0]}>
+				<group
+					position={[0, CLEAR_HEIGHT / 2, -0.594]}
+					rotation={[0, -Math.PI / 2, 0]}
+				>
 					<mesh material={materials.glass}>
 						<planeGeometry args={[1.612, CLEAR_HEIGHT - 0.072]} />
 					</mesh>
 					<mesh
-						position={[0, frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2, 0.006]}
+						position={[
+							0,
+							frostBottom + frostHeight / 2 - CLEAR_HEIGHT / 2,
+							0.006,
+						]}
 						material={materials.frost}
 					>
 						<planeGeometry args={[1.608, frostHeight]} />
 					</mesh>
 				</group>
-				<mesh position={[0, CLEAR_HEIGHT / 2, 0.24]} material={materials.black}>
+				<mesh
+					position={[0, CLEAR_HEIGHT / 2, 0.24]}
+					material={materials.black}
+				>
 					<boxGeometry args={[0.062, CLEAR_HEIGHT, 0.056]} />
 				</mesh>
-				<mesh position={[-0.046, CLEAR_HEIGHT - 0.032, 0.42]} material={materials.black}>
+				<mesh
+					position={[-0.046, CLEAR_HEIGHT - 0.032, 0.42]}
+					material={materials.black}
+				>
 					<boxGeometry args={[0.052, 0.048, 1.96]} />
 				</mesh>
 				<group position={[-0.048, 0.015, 0.83]}>
@@ -451,10 +459,7 @@ export default function InnovationVipRoom() {
 					<boxGeometry args={[0.045, 2.24, 2.18]} />
 				</mesh>
 				<VipMediaSlats material={materials.oak} />
-				<mesh
-					position={[-1.278, 1.44, 0]}
-					material={materials.black}
-				>
+				<mesh position={[-1.278, 1.44, 0]} material={materials.black}>
 					<boxGeometry args={[0.044, 0.66, 1.16]} />
 				</mesh>
 				<mesh
@@ -490,7 +495,10 @@ export default function InnovationVipRoom() {
 						>
 							<boxGeometry args={[0.08, 0.68, 0.08]} />
 						</mesh>
-						<mesh position={[0, 0.011, z]} material={materials.black}>
+						<mesh
+							position={[0, 0.011, z]}
+							material={materials.black}
+						>
 							<boxGeometry args={[0.54, 0.022, 0.07]} />
 						</mesh>
 					</group>
@@ -504,7 +512,6 @@ export default function InnovationVipRoom() {
 				steel={materials.steel}
 				shell={materials.shell}
 			/>
-
 		</group>
 	);
 }

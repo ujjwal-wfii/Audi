@@ -6,6 +6,8 @@ import HallScene from "./HallScene";
 import StallInteractionOverlay from "../stalls/StallInteractionOverlay";
 import hallLayoutJson from "@/lib/expo/layout/hall-layout.json";
 import type { HallLayout } from "@/lib/expo/layout/schema";
+import OverviewControls from "@/lib/expo/hall-overview/OverviewControls";
+import { useOverviewStore } from "@/lib/expo/hall-overview/overviewStore";
 
 const hallLayout = hallLayoutJson as unknown as HallLayout;
 
@@ -50,6 +52,7 @@ export default function HallCanvas() {
 	const mainRef = useRef<HTMLElement>(null);
 	const [isPortrait, setIsPortrait] = useState(false);
 	const [isFullscreen, setIsFullscreen] = useState(false);
+	const overviewMode = useOverviewStore((s) => s.mode);
 
 	useEffect(() => {
 		const media = window.matchMedia("(orientation: portrait)");
@@ -120,17 +123,19 @@ export default function HallCanvas() {
 				</button>
 			</div>
 
-			<div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-slate-300 sm:bottom-4 sm:left-4">
-				<span className="hidden lg:inline">
-					Double-click to enable look mode, then drag · WASD / arrows
-					to walk · Shift to run
-				</span>
-				<span className="lg:hidden">
-					Drag to look · arrows to walk
-				</span>
-			</div>
+			{overviewMode === "walk" && (
+				<div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-slate-300 sm:bottom-4 sm:left-4">
+					<span className="hidden lg:inline">
+						Double-click to enable look mode, then drag · WASD / arrows
+						to walk · Shift to run
+					</span>
+					<span className="lg:hidden">
+						Drag to look · arrows to walk
+					</span>
+				</div>
+			)}
 
-			{!isPortrait && (
+			{overviewMode === "walk" && !isPortrait && (
 				<div className="pointer-events-none absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 grid grid-cols-3 gap-2 sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-5 lg:hidden">
 					<span />
 					<MobileControl
@@ -149,7 +154,7 @@ export default function HallCanvas() {
 				</div>
 			)}
 
-			{isPortrait && (
+			{overviewMode === "walk" && isPortrait && (
 				<div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-slate-950/95 p-6 text-center text-white">
 					<div className="pointer-events-auto max-w-sm rounded-2xl border border-cyan-300/30 bg-slate-900 p-6 shadow-2xl">
 						<div className="mb-3 text-4xl" aria-hidden="true">
@@ -173,6 +178,7 @@ export default function HallCanvas() {
 				</div>
 			)}
 			<StallInteractionOverlay />
+			<OverviewControls />
 
 			<Canvas
 				camera={{

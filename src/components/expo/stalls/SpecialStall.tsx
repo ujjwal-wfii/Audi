@@ -1637,7 +1637,7 @@ function SpecialStall({ stall, rotationY, size }: StallVisualProps) {
 					{/* white face toward the zone on the left; offset avoids z-fighting */}
 					<mesh
 						material={M.panel}
-						position={[-0.062, partH / 2, 0]}
+						position={[-0.072, partH / 2, 0]}
 						rotation={[0, -Math.PI / 2, 0]}
 					>
 						<planeGeometry args={[partLen, partH]} />

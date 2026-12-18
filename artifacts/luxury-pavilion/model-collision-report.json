@@ -1,0 +1,103 @@
+{
+  "ready": true,
+  "pavilionCount": 2,
+  "report": {
+    "architecture": {
+      "triangles": 1760,
+      "drawCalls": 8
+    },
+    "furniture": {
+      "triangles": 5452,
+      "drawCalls": 2
+    },
+    "importedFurniture": {
+      "triangles": 0,
+      "drawCalls": 0
+    },
+    "localBounds": {
+      "isBox3": true,
+      "min": {
+        "x": -5,
+        "y": 0,
+        "z": -3
+      },
+      "max": {
+        "x": 5,
+        "y": 4.5,
+        "z": 3
+      }
+    },
+    "worldBounds": {
+      "isBox3": true,
+      "min": {
+        "x": -24,
+        "y": 0,
+        "z": 2
+      },
+      "max": {
+        "x": -14,
+        "y": 4.5,
+        "z": 8
+      }
+    },
+    "withinBounds": true,
+    "lights": 0,
+    "shadowObjects": 0
+  },
+  "sceneChildren": 65,
+  "errors": [],
+  "assetErrors": [
+    "http://localhost:3100/textures/stalls/wall_color.jpg",
+    "http://localhost:3100/textures/stalls/counter_color.jpg"
+  ],
+  "modelCollisions": [
+    {
+      "name": "/models/exhibition/expoplant.glb",
+      "boundary": -29.61906891736642,
+      "finalZ": -29.62073438950079,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/longchair.glb",
+      "boundary": -29.339061578642884,
+      "finalZ": -29.339412630495488,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/plantchair.glb",
+      "boundary": -30.229639271217998,
+      "finalZ": -30.229916273449206,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/longchair.glb",
+      "boundary": -29.339061578642884,
+      "finalZ": -29.339928572439817,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/expoplant.glb",
+      "boundary": -29.61906891736642,
+      "finalZ": -29.621842300960093,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/longchair.glb",
+      "boundary": -29.339061578642884,
+      "finalZ": -29.341891924183738,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/plantchair.glb",
+      "boundary": -30.229639271217998,
+      "finalZ": -30.232199572891727,
+      "blocked": true
+    },
+    {
+      "name": "/models/exhibition/longchair.glb",
+      "boundary": -29.339061578642884,
+      "finalZ": -29.342249370019356,
+      "blocked": true
+    }
+  ]
+}

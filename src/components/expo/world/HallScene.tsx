@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type {
 	HallLayout,
@@ -12,37 +12,68 @@ import type {
 } from "@/lib/expo/layout/schema";
 // import Ceiling from "./Ceiling";
 import LargeStall from "../stalls/LargeStall";
+import LuxuryCorporateStall from "@/lib/expo/pavilions/luxury-corporate/LuxuryCorporateStall";
 import MediumStall from "../stalls/MediumStall";
 import SmallStall from "../stalls/SmallStall";
 import SpecialStall from "../stalls/SpecialStall";
 import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import Ceiling from "./Ceiling";
+import ExpoPlantModel from "./ExpoPlantModel";
+import ExpoModel from "./ExpoModel";
 import StallProximityTracker from "../stalls/StallProximityTracker";
 import { interactionStore } from "@/lib/expo/stall-interactivity/interactionStore";
+import {
+	circleHitsRect,
+	ModelCollisionRegistry,
+	type CollisionRect,
+} from "@/lib/expo/collision/modelCollisions";
+import { ModelCollisionContext } from "./ModelCollisionContext";
+import OverviewCamera from "@/lib/expo/hall-overview/OverviewCamera";
+import { useOverviewStore } from "@/lib/expo/hall-overview/overviewStore";
 const HALL_WALL_TEXTURE_URL =
 	"/textures/walls/Geometric Exhibition Hall Wall.png";
 // "/textures/walls/front end wall3.jpeg";
 const MAIN_EXIT_WIDTH = 8;
 const MAIN_EXIT_HEIGHT = 4.5;
 
-// function createEndWallMaterial(
-// 	texture: THREE.Texture,
-// 	repeatX: number,
-// 	repeatY: number,
-// 	offsetX = 0,
-// ) {
-// 	const wallTexture = texture.clone();
-// 	wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
-// 	wallTexture.repeat.set(repeatX, repeatY);
-// 	wallTexture.offset.x = offsetX;
-// 	wallTexture.colorSpace = THREE.SRGBColorSpace;
-// 	wallTexture.anisotropy = 16;
-// 	wallTexture.needsUpdate = true;
-// 	return new THREE.MeshStandardMaterial({
-// 		map: wallTexture,
-// 		roughness: 0.8,
-// 	});
-// }
+import {
+	computeOverviewPose,
+	HallBounds,
+	OverviewPresetId,
+} from "@/lib/expo/hall-overview/overviewPose";
+import {
+	buildOverviewSequence,
+	CameraAnimator,
+	readState,
+} from "@/lib/expo/hall-overview/overviewMotion";
+
+export function useOverviewMotion(bounds: HallBounds, contentHeight: number) {
+	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+	const size = useThree((s) => s.size);
+	const animator = useRef(new CameraAnimator()).current;
+
+	useFrame((_, dt) => animator.update(Math.min(dt, 0.05), camera));
+
+	const opts = () => ({
+		fovDeg: camera.fov,
+		aspect: size.width / size.height,
+		contentHeight,
+	});
+
+	return {
+		animator,
+		// Clicking "Hall Overview": drone flythrough, ends at the entrance wall
+		startTour: () =>
+			animator.play(
+				buildOverviewSequence(bounds, readState(camera), opts()),
+			),
+		// Clicking a preset button: smooth glide
+		goToPreset: (id: OverviewPresetId) =>
+			animator.flyTo(camera, computeOverviewPose(bounds, id, opts())),
+		// "Return to walking" or leaving overview
+		stop: () => animator.cancel(),
+	};
+}
 
 const stallColors: Record<StallType, string> = {
 	small: "#2F7F7B",
@@ -52,7 +83,7 @@ const stallColors: Record<StallType, string> = {
 };
 
 const PLAYER_RADIUS = 0.42;
-const WALK_SPEED = 2.9;
+const WALK_SPEED = 3.4;
 const RUN_SPEED = 4.4;
 const EYE_HEIGHT = 2;
 const MOUSE_SENSITIVITY = 0.0022;
@@ -61,10 +92,10 @@ const MAX_PITCH = THREE.MathUtils.degToRad(15);
 // const MOVEMENT_TURN_SPEED = 2.4;
 // const MAX_MOVEMENT_TURN_RATE = 2.2;
 
-type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 type StallFrontDirection = "positive-z" | "negative-z";
 
 const explicitStallFrontDirections: Record<string, StallFrontDirection> = {
+	L1: "positive-z",
 	S11: "negative-z",
 	S12: "negative-z",
 	S13: "negative-z",
@@ -85,19 +116,7 @@ const explicitStallFrontDirections: Record<string, StallFrontDirection> = {
 	M14: "negative-z",
 };
 
-function circleHitsRect(x: number, z: number, radius: number, rect: Rect) {
-	const nearestX = THREE.MathUtils.clamp(x, rect.minX, rect.maxX);
-	const nearestZ = THREE.MathUtils.clamp(z, rect.minZ, rect.maxZ);
-	return (x - nearestX) ** 2 + (z - nearestZ) ** 2 < radius ** 2;
-}
-
-function StallBlock({
-	stall,
-	layout,
-}: {
-	stall: Stall;
-	layout: HallLayout;
-}) {
+function StallBlock({ stall, layout }: { stall: Stall; layout: HallLayout }) {
 	const [width, height, depth] = layout.stall_sizes[stall.type];
 	const [x, , z] = stall.center;
 	const frontDirection =
@@ -112,12 +131,14 @@ function StallBlock({
 		size: [width, height, depth],
 		color: stallColors[stall.type],
 	};
-	const StallComponent = {
-		small: SmallStall,
-		medium: MediumStall,
-		large: LargeStall,
-		special: SpecialStall,
-	}[stall.type];
+	const StallComponent = ["L1", "L3"].includes(stall.id)
+		? LuxuryCorporateStall
+		: {
+				small: SmallStall,
+				medium: MediumStall,
+				large: LargeStall,
+				special: SpecialStall,
+			}[stall.type];
 
 	return (
 		<group position={[x, 0, z]}>
@@ -431,14 +452,16 @@ const ACCELERATION = 10; // higher = snappier start/stop
 const TURN_SPEED = 1.8; // rad/s for arrow-key turning
 
 function PlayerController({ layout }: { layout: HallLayout }) {
+	const modelCollisions = useContext(ModelCollisionContext);
 	const playerRef = useRef<THREE.Group>(null);
 	const keys = useRef<Record<string, boolean>>({});
 	const yaw = useRef(0);
 	const pitch = useRef(-0.08);
 	const velocity = useRef(new THREE.Vector2(0, 0)); // x, z in world space
 	const { camera, gl } = useThree();
+	const mode = useOverviewStore((s) => s.mode);
 
-	const blockers = useMemo<Rect[]>(
+	const blockers = useMemo<CollisionRect[]>(
 		() =>
 			layout.stalls.map((stall) => ({
 				minX: stall.footprint_x[0],
@@ -449,8 +472,14 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 		[layout.stalls],
 	);
 
+	useEffect(() => {
+		keys.current = {};
+		velocity.current.set(0, 0);
+	}, [mode]);
+
 	// Mouse look
 	useEffect(() => {
+		if (mode !== "walk") return;
 		const canvas = gl.domElement;
 		if (interactionStore.getState().panelOpen) return;
 		let lookEnabled = false;
@@ -507,10 +536,11 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			canvas.removeEventListener("pointerup", stopLooking);
 			canvas.removeEventListener("pointercancel", stopLooking);
 		};
-	}, [gl]);
+	}, [gl, mode]);
 
 	// Keyboard
 	useEffect(() => {
+		if (mode !== "walk") return;
 		const onDown = (event: KeyboardEvent) => {
 			const key = event.key.toLowerCase();
 			if (
@@ -541,10 +571,11 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			window.removeEventListener("keyup", onUp);
 			window.removeEventListener("blur", clear);
 		};
-	}, []);
+	}, [mode]);
 
 	// Touch controls dispatch the same movement inputs as the keyboard controls.
 	useEffect(() => {
+		if (mode !== "walk") return;
 		const onMobileControl = (event: Event) => {
 			const { key, pressed } = (
 				event as CustomEvent<{ key?: string; pressed?: boolean }>
@@ -556,10 +587,11 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 		window.addEventListener("hall-mobile-control", onMobileControl);
 		return () =>
 			window.removeEventListener("hall-mobile-control", onMobileControl);
-	}, []);
+	}, [mode]);
 
 	// Touch-dragging the canvas rotates the first-person camera.
 	useEffect(() => {
+		if (mode !== "walk") return;
 		const canvas = gl.domElement;
 		let lookPointerId: number | null = null;
 		let lastX = 0;
@@ -603,7 +635,7 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			canvas.removeEventListener("pointerup", stopLooking);
 			canvas.removeEventListener("pointercancel", stopLooking);
 		};
-	}, [gl]);
+	}, [gl, mode]);
 
 	// Spawn
 	useEffect(() => {
@@ -622,6 +654,8 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 	}, [camera, layout]);
 
 	useFrame((_, rawDelta) => {
+		if (useOverviewStore.getState().mode !== "walk") return;
+
 		const player = playerRef.current;
 		if (!player) return;
 
@@ -673,7 +707,8 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			if (
 				blockers.some((r) =>
 					circleHitsRect(nextX, p.z, PLAYER_RADIUS, r),
-				)
+				) ||
+				modelCollisions?.intersectsCircle(nextX, p.z, PLAYER_RADIUS)
 			) {
 				vel.x = 0;
 			} else {
@@ -689,7 +724,8 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			if (
 				blockers.some((r) =>
 					circleHitsRect(p.x, nextZ, PLAYER_RADIUS, r),
-				)
+				) ||
+				modelCollisions?.intersectsCircle(p.x, nextZ, PLAYER_RADIUS)
 			) {
 				vel.y = 0;
 			} else {
@@ -731,11 +767,22 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 }
 
 export default function HallScene({ layout }: { layout: HallLayout }) {
+	const modelCollisions = useMemo(() => new ModelCollisionRegistry(), []);
+	const bounds = useMemo(
+		() => ({
+			minX: layout.hall.min.x,
+			maxX: layout.hall.max.x,
+			minZ: layout.hall.min.z,
+			maxZ: layout.hall.max.z,
+			height: layout.hall.ceiling_height,
+		}),
+		[layout.hall],
+	);
 	const floorSize = layout.hall.floor_size;
 	const floorCenter = layout.hall.floor_center;
 
 	return (
-		<>
+		<ModelCollisionContext.Provider value={modelCollisions}>
 			<color attach="background" args={["#dce6ef"]} />
 			<ambientLight intensity={1.25} />
 			<hemisphereLight args={["#ffffff", "#9ca3af", 1]} />
@@ -762,15 +809,46 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 				<PathRegion key={path.id} path={path} />
 			))}
 			{layout.stalls.map((stall) => (
-				<StallBlock
-					key={stall.id}
-					stall={stall}
-					layout={layout}
-				/>
+				<StallBlock key={stall.id} stall={stall} layout={layout} />
 			))}
+			<Suspense fallback={null}>
+				{layout.stalls
+					.filter((stall) => stall.id === "SP1" || stall.id === "SP2")
+					.map((stall) => {
+						const inward = stall.id === "SP1" ? 1 : -1;
+						return (
+							<group
+								key={stall.id}
+								position={[
+									stall.center[0] - inward * 7,
+									0,
+									stall.footprint_z[1] + 8.2,
+								]}
+							>
+								<ExpoPlantModel position={[0, 0, 0]} />
+								<ExpoModel
+									url="/models/exhibition/longchair.glb"
+									position={[inward * 5.2, 0, 0]}
+									height={0.75}
+								/>
+								<ExpoModel
+									url="/models/exhibition/plantchair.glb"
+									position={[inward * 10.6, 0, 0]}
+									height={4}
+								/>
+								<ExpoModel
+									url="/models/exhibition/longchair.glb"
+									position={[inward * 16, 0, 0]}
+									height={0.75}
+								/>
+							</group>
+						);
+					})}
+			</Suspense>
 			<HallWalls layout={layout} />
 			<Ceiling hall={layout.hall} />
+			<OverviewCamera bounds={bounds} />
 			<PlayerController layout={layout} />
-		</>
+		</ModelCollisionContext.Provider>
 	);
 }

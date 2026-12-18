@@ -1,6 +1,10 @@
 import { RoundedBox, Text } from "@react-three/drei";
 import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import InnovationTheme from "../../../lib/expo/pavilions/innovationTheme/InnovationTheme";
+import { Suspense } from "react";
+import ExpoModel from "../world/ExpoModel";
+// import { Suspense } from "react";
+// import ExpoModel from "../world/ExpoModel";
 
 export default function LargeStall({
 	stall,
@@ -28,8 +32,18 @@ export default function LargeStall({
 	const rightX = width / 2;
 
 	return (
-		<group rotation={[0, rotationY, 0]}>
-			<mesh position={[0, wallHeight / 2, backZ + 0.05]}>
+		// <group rotation={[0, rotationY, 0]}>
+		<Suspense fallback={null}>
+			<ExpoModel
+				url="/models/exhibition/stall-draco.glb"
+				position={[0, 0, 0]}
+				fitSize={[width - 0.2, height - 0.2, depth - 0.2]}
+			/>
+		</Suspense>
+	);
+}
+{
+	/* <mesh position={[0, wallHeight / 2, backZ + 0.05]}>
 				<boxGeometry args={[width, wallHeight, 0.1]} />
 				<meshStandardMaterial color="#eeeeF0" />
 			</mesh>
@@ -86,6 +100,5 @@ export default function LargeStall({
 			>
 				{stall.id}
 			</Text>
-		</group>
-	);
+		</group> */
 }

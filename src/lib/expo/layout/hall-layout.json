@@ -24,7 +24,7 @@
 		"floor_size": [60, 0.2, 85]
 	},
 	"player_spawn": {
-		"position": [0, 0, 29],
+		"position": [0, 0, 45],
 		"facing": "toward negative Z"
 	},
 	"exits": [

@@ -85,16 +85,16 @@ function GlassActionButton({
 			<Icon
 				size={25}
 				strokeWidth={1.55}
-				className="
+				className={`
 					glass-icon
 					relative z-10
 					text-black
 					drop-shadow-[0_1px_5px_rgba(255,255,255,0.35)]
-				"
+				`}
 			/>
 
 			{/* Label */}
-			<span className="
+			<span className={`
 				relative z-10
 				text-[9px] lg:text-xs
 				font-medium tracking-wide
@@ -102,7 +102,7 @@ function GlassActionButton({
 				text-center leading-tight
 				px-1
 				drop-shadow-[0_1px_5px_rgba(0,0,0,0.8)]
-			">
+			`}>
 				{option.label}
 			</span>
 		</button>
@@ -173,7 +173,7 @@ export default function StallInteractionOverlay() {
 					setActionsVisible(true);
 					openPanel();
 				}}
-				className="
+				className={`
 					absolute z-20
 					left-1/2 -translate-x-1/2
 					bottom-[calc(9rem+env(safe-area-inset-bottom))]
@@ -193,7 +193,7 @@ export default function StallInteractionOverlay() {
 					hover:border-cyan-200/50
 					hover:bg-slate-900/65
 					transition-all duration-300
-				"
+				`}
 			>
 				<strong>{stall.id}</strong> · {info.company} —{" "}
 				<span className="lg:hidden">Tap to interact</span>
@@ -471,15 +471,15 @@ export default function StallInteractionOverlay() {
 				}
 			`}</style>
 
-			<div className="
+			<div className={`
 				fixed inset-0 z-[100]
 				flex items-center justify-center
 				pointer-events-none
-			">
+			`}>
 				<div className="relative w-full h-full">
 
 					{/* LEFT ACTION BUTTONS */}
-					<div className="
+					<div className={`
 						stall-action-controls
 						absolute left-[3vw] top-[12%]
 						xl:left-[5vw]
@@ -487,7 +487,7 @@ export default function StallInteractionOverlay() {
 
 						flex flex-col items-center
 						gap-2 lg:gap-8 xl:gap-10
-					">
+					`}>
 						{actionsVisible &&
 							OPTIONS.slice(0, 3).map((option, i) => (
 							<GlassActionButton
@@ -505,7 +505,7 @@ export default function StallInteractionOverlay() {
 
 					{/* CENTER EXHIBITOR CARD */}
 					<div
-						className="
+						className={`
 						glass-center-card
 						absolute left-1/2 top-[44%]
 						-translate-x-1/2 -translate-y-1/2
@@ -516,7 +516,7 @@ export default function StallInteractionOverlay() {
 						rounded-xl px-4 py-4
 
 						text-center
-					"
+					`}
 						onClick={() => setActionsVisible((visible) => !visible)}
 						role="button"
 						tabIndex={0}
@@ -536,21 +536,21 @@ export default function StallInteractionOverlay() {
 								interactionStore.closePanel();
 							}}
 							aria-label="Close"
-							className="
+							className={`
 								absolute top-2 right-3
 								text-base text-slate-800
 								hover:text-black
 								transition-colors
-							"
+							`}
 						>
 							×
 						</button>
 
 						{/* Company */}
-						<h2 className="
+						<h2 className={`
 							text-base font-extrabold text-slate-950
 							mt-2 leading-tight
-						">
+						`}>
 							{info.company}
 						</h2>
 
@@ -576,7 +576,7 @@ export default function StallInteractionOverlay() {
 					</div>
 
 					{/* RIGHT ACTION BUTTONS */}
-					<div className="
+					<div className={`
 						stall-action-controls
 						absolute right-[3vw] top-[12%]
 						xl:right-[5vw]
@@ -584,7 +584,7 @@ export default function StallInteractionOverlay() {
 
 						flex flex-col items-center
 						gap-2 lg:gap-8 xl:gap-10
-					">
+					`}>
 						{actionsVisible &&
 							OPTIONS.slice(3, 6).map((option, i) => (
 							<GlassActionButton
@@ -604,7 +604,7 @@ export default function StallInteractionOverlay() {
 					{message && (
 						<div
 							role="status"
-							className="
+							className={`
 								absolute bottom-[8%] left-1/2
 								-translate-x-1/2
 
@@ -620,7 +620,7 @@ export default function StallInteractionOverlay() {
 								text-sm text-cyan-100
 
 								shadow-[0_8px_30px_rgba(0,0,0,0.3)]
-							">
+							`}>
 								{message.text}
 							</div>
 						)}
