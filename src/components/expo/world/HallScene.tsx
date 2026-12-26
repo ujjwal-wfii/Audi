@@ -12,7 +12,6 @@ import type {
 } from "@/lib/expo/layout/schema";
 // import Ceiling from "./Ceiling";
 import LargeStall from "../stalls/LargeStall";
-import LuxuryCorporateStall from "@/lib/expo/pavilions/luxury-corporate/LuxuryCorporateStall";
 import MediumStall from "../stalls/MediumStall";
 import SmallStall from "../stalls/SmallStall";
 import SpecialStall from "../stalls/SpecialStall";
@@ -20,6 +19,7 @@ import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import Ceiling from "./Ceiling";
 import ExpoPlantModel from "./ExpoPlantModel";
 import ExpoModel from "./ExpoModel";
+import Crowd from "./Crowd";
 import StallProximityTracker from "../stalls/StallProximityTracker";
 import { interactionStore } from "@/lib/expo/stall-interactivity/interactionStore";
 import {
@@ -131,15 +131,14 @@ function StallBlock({ stall, layout }: { stall: Stall; layout: HallLayout }) {
 		size: [width, height, depth],
 		color: stallColors[stall.type],
 	};
-	const StallComponent = ["L1", "L3"].includes(stall.id)
-		? LuxuryCorporateStall
-		: {
-				small: SmallStall,
-				medium: MediumStall,
-				large: LargeStall,
-				special: SpecialStall,
-			}[stall.type];
 
+	const StallComponent =
+		{
+			small: SmallStall,
+			medium: MediumStall,
+			large: LargeStall,
+			special: SpecialStall,
+		}[stall.type] || SmallStall;
 	return (
 		<group position={[x, 0, z]}>
 			<StallComponent {...props} />
@@ -778,6 +777,16 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 		}),
 		[layout.hall],
 	);
+	const crowdObstacles = useMemo<CollisionRect[]>(
+		() =>
+			layout.stalls.map((stall) => ({
+				minX: stall.footprint_x[0],
+				maxX: stall.footprint_x[1],
+				minZ: stall.footprint_z[0],
+				maxZ: stall.footprint_z[1],
+			})),
+		[layout.stalls],
+	);
 	const floorSize = layout.hall.floor_size;
 	const floorCenter = layout.hall.floor_center;
 
@@ -811,6 +820,7 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 			{layout.stalls.map((stall) => (
 				<StallBlock key={stall.id} stall={stall} layout={layout} />
 			))}
+			<Crowd bounds={bounds} obstacles={crowdObstacles} />
 			<Suspense fallback={null}>
 				{layout.stalls
 					.filter((stall) => stall.id === "SP1" || stall.id === "SP2")

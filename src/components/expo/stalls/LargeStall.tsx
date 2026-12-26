@@ -3,6 +3,8 @@ import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import InnovationTheme from "../../../lib/expo/pavilions/innovationTheme/InnovationTheme";
 import { Suspense } from "react";
 import ExpoModel from "../world/ExpoModel";
+import LuxuryCorporateStall from "@/lib/expo/pavilions/luxury-corporate/LuxuryCorporateStall";
+import TechStall from "@/lib/expo/pavilions/techTheme/TechStall";
 // import { Suspense } from "react";
 // import ExpoModel from "../world/ExpoModel";
 
@@ -22,6 +24,26 @@ export default function LargeStall({
 			/>
 		);
 	}
+	if (stall.id === "L3" || stall.id === "L1") {
+		return (
+			<LuxuryCorporateStall
+				stall={stall}
+				rotationY={rotationY}
+				size={size}
+				color={color}
+			/>
+		);
+	}
+	if (stall.id === "L5") {
+		return (
+			<TechStall
+				stall={stall}
+				rotationY={rotationY}
+				size={size}
+				color={color}
+			/>
+		);
+	}
 
 	const [width, height, depth] = size;
 	const wallHeight = Math.min(3.8, height - 0.7);
@@ -32,18 +54,8 @@ export default function LargeStall({
 	const rightX = width / 2;
 
 	return (
-		// <group rotation={[0, rotationY, 0]}>
-		<Suspense fallback={null}>
-			<ExpoModel
-				url="/models/exhibition/stall-draco.glb"
-				position={[0, 0, 0]}
-				fitSize={[width - 0.2, height - 0.2, depth - 0.2]}
-			/>
-		</Suspense>
-	);
-}
-{
-	/* <mesh position={[0, wallHeight / 2, backZ + 0.05]}>
+		<group rotation={[0, rotationY, 0]}>
+			<mesh position={[0, wallHeight / 2, backZ + 0.05]}>
 				<boxGeometry args={[width, wallHeight, 0.1]} />
 				<meshStandardMaterial color="#eeeeF0" />
 			</mesh>
@@ -55,27 +67,19 @@ export default function LargeStall({
 				<boxGeometry args={[0.1, wallHeight, depth]} />
 				<meshStandardMaterial color="#e4e4e7" />
 			</mesh>
-			<mesh
-				position={[0, wallHeight + fasciaHeight / 2, frontZ - 0.05]}
-			>
+			<mesh position={[0, wallHeight + fasciaHeight / 2, frontZ - 0.05]}>
 				<boxGeometry args={[width, fasciaHeight, 0.16]} />
 				<meshStandardMaterial color={color} />
 			</mesh>
-			<mesh
-				position={[0, wallHeight + fasciaHeight / 2, backZ + 0.05]}
-			>
+			<mesh position={[0, wallHeight + fasciaHeight / 2, backZ + 0.05]}>
 				<boxGeometry args={[width, fasciaHeight, 0.16]} />
 				<meshStandardMaterial color={color} />
 			</mesh>
-			<mesh
-				position={[leftX + 0.05, wallHeight + fasciaHeight / 2, 0]}
-			>
+			<mesh position={[leftX + 0.05, wallHeight + fasciaHeight / 2, 0]}>
 				<boxGeometry args={[0.16, fasciaHeight, depth]} />
 				<meshStandardMaterial color={color} />
 			</mesh>
-			<mesh
-				position={[rightX - 0.05, wallHeight + fasciaHeight / 2, 0]}
-			>
+			<mesh position={[rightX - 0.05, wallHeight + fasciaHeight / 2, 0]}>
 				<boxGeometry args={[0.16, fasciaHeight, depth]} />
 				<meshStandardMaterial color={color} />
 			</mesh>
@@ -100,5 +104,18 @@ export default function LargeStall({
 			>
 				{stall.id}
 			</Text>
-		</group> */
+		</group>
+	);
 }
+// {
+// }
+
+// {
+// 	/* <Suspense fallback={null}>
+// 			<ExpoModel
+// 				url="/models/exhibition/stall-draco.glb"
+// 				position={[0, 0, 0]}
+// 				fitSize={[width - 0.2, height - 0.2, depth - 0.2]}
+// 			/>
+// 		</Suspense> */
+// }
