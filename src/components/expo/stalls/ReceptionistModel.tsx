@@ -1,7 +1,6 @@
 "use client";
 
 import { useGLTF } from "@react-three/drei";
-import * as THREE from "three";
 
 interface ReceptionistModelProps {
 	position?: [number, number, number];

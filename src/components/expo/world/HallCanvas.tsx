@@ -1,13 +1,17 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
+import { Footprints, RotateCw, ScanEye } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import HallScene from "./HallScene";
 import StallInteractionOverlay from "../stalls/StallInteractionOverlay";
 import hallLayoutJson from "@/lib/expo/layout/hall-layout.json";
 import type { HallLayout } from "@/lib/expo/layout/schema";
+import type { HallOverviewControls, HallView } from "./hallOverviewCamera";
 
 const hallLayout = hallLayoutJson as unknown as HallLayout;
+const hallCamera = { position: [43, 15, 48] as [number, number, number], fov: 48, near: 0.1, far: 250 };
+const overviewButtonClass = "flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-slate-950/85 px-4 py-2.5 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-sky-400/70 focus-visible:outline-2 focus-visible:outline-sky-400 disabled:cursor-wait disabled:opacity-60 sm:px-5";
 
 type ControlKey = "arrowup" | "arrowdown" | "a" | "d";
 
@@ -48,8 +52,14 @@ function MobileControl({
 
 export default function HallCanvas() {
 	const mainRef = useRef<HTMLElement>(null);
+	const overviewControls = useRef<HallOverviewControls | null>(null);
+	const [view, setView] = useState<HallView | null>(null);
 	const [isPortrait, setIsPortrait] = useState(false);
 	const [isFullscreen, setIsFullscreen] = useState(false);
+	const walking = view === "walking";
+	const inOverview = view === "to-overview" || view === "overview" || view === "changing-angle";
+	const canToggle = walking || view === "overview";
+	const ViewIcon = inOverview ? Footprints : ScanEye;
 
 	useEffect(() => {
 		const media = window.matchMedia("(orientation: portrait)");
@@ -96,7 +106,7 @@ export default function HallCanvas() {
 	return (
 		<main
 			ref={mainRef}
-			className="relative h-[100dvh] min-h-[420px] w-full overflow-hidden bg-slate-950"
+			className="relative h-[100dvh] w-full overflow-hidden bg-slate-950 portrait:min-h-[420px]"
 		>
 			{/* <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-8rem)] rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-white shadow-lg backdrop-blur sm:left-4 sm:top-4 sm:max-w-[calc(100%-1.5rem)] sm:px-4 sm:py-3">
 				<p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
@@ -110,25 +120,53 @@ export default function HallCanvas() {
 				</p>
 			</div> */}
 
-			<button
-				type="button"
-				className="absolute right-3 top-3 z-20 rounded-xl border border-white/25 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur sm:right-4 sm:top-4 sm:px-4 sm:py-3 lg:hidden"
-				onClick={toggleFullscreen}
-			>
-				{isFullscreen ? "Exit full screen" : "Full screen"}
-			</button>
-
-			<div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-slate-300 sm:bottom-4 sm:left-4">
-				<span className="hidden lg:inline">
-					Double-click to enable look mode, then drag · WASD / arrows
-					to walk · Shift to run
-				</span>
-				<span className="lg:hidden">
-					Drag to look · use the arrows to walk
-				</span>
+			<div className="absolute right-3 top-3 z-20 sm:right-4 sm:top-4">
+				<button
+					type="button"
+					className="rounded-xl border border-white/25 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur sm:px-4 sm:py-3 lg:hidden"
+					onClick={toggleFullscreen}
+				>
+					{isFullscreen ? "Exit full screen" : "Full screen"}
+				</button>
 			</div>
 
-			{!isPortrait && (
+			{walking && (
+				<div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-slate-300 sm:bottom-4 sm:left-4">
+					<span className="hidden lg:inline">
+						Double-click to enable look mode, then drag · WASD / arrows
+						to walk · Shift to run
+					</span>
+					<span className="lg:hidden">Drag to look · arrows to walk</span>
+				</div>
+			)}
+
+			{!isPortrait && view && (
+				<div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex -translate-x-1/2 gap-2">
+					<button
+						type="button"
+						onClick={() => overviewControls.current?.toggle()}
+						disabled={!canToggle}
+						aria-pressed={inOverview}
+						className={overviewButtonClass}
+					>
+						<ViewIcon size={18} aria-hidden="true" />
+						{inOverview ? "Back to walk" : "Hall overview"}
+					</button>
+					{inOverview && (
+						<button
+							type="button"
+							onClick={() => overviewControls.current?.changeAngle()}
+							disabled={view !== "overview"}
+							className={overviewButtonClass}
+						>
+							<RotateCw size={18} aria-hidden="true" />
+							Change angle
+						</button>
+					)}
+				</div>
+			)}
+
+			{!isPortrait && walking && (
 				<div className="pointer-events-none absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 grid grid-cols-3 gap-2 sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-5 lg:hidden">
 					<span />
 					<MobileControl
@@ -170,22 +208,22 @@ export default function HallCanvas() {
 					</div>
 				</div>
 			)}
-			<StallInteractionOverlay />
+			{walking && <StallInteractionOverlay />}
 
 			<Canvas
-				camera={{
-					position: [43, 38, 48],
-					fov: 48,
-					near: 0.1,
-					far: 250,
-				}}
+				camera={hallCamera}
 				dpr={[1, 1.5]}
 				gl={{ antialias: true, powerPreference: "high-performance" }}
 				shadows={false}
 				style={{ touchAction: "none" }}
 			>
 				<Suspense fallback={null}>
-					<HallScene layout={hallLayout} />
+					<HallScene
+						layout={hallLayout}
+						walking={walking}
+						overviewControls={overviewControls}
+						onViewChange={setView}
+					/>
 				</Suspense>
 			</Canvas>
 		</main>
