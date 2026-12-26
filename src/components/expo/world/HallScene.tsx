@@ -2,7 +2,15 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-import { Suspense, useContext, useEffect, useMemo, useRef } from "react";
+import {
+	Suspense,
+	useContext,
+	useEffect,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	type Ref,
+} from "react";
 import * as THREE from "three";
 import type {
 	HallLayout,
@@ -10,12 +18,12 @@ import type {
 	HallPath,
 	StallType,
 } from "@/lib/expo/layout/schema";
-// import Ceiling from "./Ceiling";
+// // import Ceiling from "./Ceiling";
+import AxisStall from "@/lib/expo/pavilions/AxisStall/AxisStall";
 import LargeStall from "../stalls/LargeStall";
 import MediumStall from "../stalls/MediumStall";
 import SmallStall from "../stalls/SmallStall";
 import SpecialStall from "../stalls/SpecialStall";
-import type { StallVisualProps } from "../../../lib/expo/layout/stallTypes";
 import Ceiling from "./Ceiling";
 import ExpoPlantModel from "./ExpoPlantModel";
 import ExpoModel from "./ExpoModel";
@@ -28,8 +36,12 @@ import {
 	type CollisionRect,
 } from "@/lib/expo/collision/modelCollisions";
 import { ModelCollisionContext } from "./ModelCollisionContext";
-import OverviewCamera from "@/lib/expo/hall-overview/OverviewCamera";
-import { useOverviewStore } from "@/lib/expo/hall-overview/overviewStore";
+import {
+	getHallOverviews,
+	type CameraPose,
+	type HallOverviewControls,
+	type HallView,
+} from "./hallOverviewCamera";
 const HALL_WALL_TEXTURE_URL =
 	"/textures/walls/Geometric Exhibition Hall Wall.png";
 // "/textures/walls/front end wall3.jpeg";
@@ -46,6 +58,7 @@ import {
 	CameraAnimator,
 	readState,
 } from "@/lib/expo/hall-overview/overviewMotion";
+import { StallVisualProps } from "@/lib/expo/layout/stallTypes";
 
 export function useOverviewMotion(bounds: HallBounds, contentHeight: number) {
 	const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -133,12 +146,14 @@ function StallBlock({ stall, layout }: { stall: Stall; layout: HallLayout }) {
 	};
 
 	const StallComponent =
-		{
-			small: SmallStall,
-			medium: MediumStall,
-			large: LargeStall,
-			special: SpecialStall,
-		}[stall.type] || SmallStall;
+		stall.id === "L4"
+			? AxisStall
+			: {
+					small: SmallStall,
+					medium: MediumStall,
+					large: LargeStall,
+					special: SpecialStall,
+				}[stall.type] || SmallStall;
 	return (
 		<group position={[x, 0, z]}>
 			<StallComponent {...props} />
@@ -449,8 +464,31 @@ function HallFloorTexture({
 
 const ACCELERATION = 10; // higher = snappier start/stop
 const TURN_SPEED = 1.8; // rad/s for arrow-key turning
+const OVERVIEW_DURATION = 2.2;
+const ANGLE_CHANGE_DURATION = 1.6;
 
-function PlayerController({ layout }: { layout: HallLayout }) {
+type CameraTransition = {
+	elapsed: number;
+	duration: number;
+} & ({ kind: "enter" | "return" } | { kind: "angle"; previousWall: number });
+
+function overviewDuration(seconds: number) {
+	return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		? 0
+		: seconds;
+}
+
+type HallCameraControls = {
+	overviewControls: Ref<HallOverviewControls>;
+	onViewChange: (view: HallView) => void;
+};
+
+function PlayerController({
+	layout,
+	walking,
+	overviewControls,
+	onViewChange,
+}: HallCameraControls & { layout: HallLayout; walking: boolean }) {
 	const modelCollisions = useContext(ModelCollisionContext);
 	const playerRef = useRef<THREE.Group>(null);
 	const keys = useRef<Record<string, boolean>>({});
@@ -458,7 +496,57 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 	const pitch = useRef(-0.08);
 	const velocity = useRef(new THREE.Vector2(0, 0)); // x, z in world space
 	const { camera, gl } = useThree();
-	const mode = useOverviewStore((s) => s.mode);
+	const walkView = useRef<CameraPose | null>(null);
+	const transition = useRef<CameraTransition | null>(null);
+	const wallIndex = useRef(0);
+	const overviews = useMemo(() => getHallOverviews(layout), [layout]);
+	const mode = walking ? "walk" : "overview";
+
+	useImperativeHandle(
+		overviewControls,
+		() => ({
+			toggle() {
+				if (
+					!playerRef.current ||
+					!(camera instanceof THREE.PerspectiveCamera) ||
+					transition.current
+				)
+					return;
+				const returning = walkView.current !== null;
+				if (!returning) {
+					wallIndex.current = 0;
+					walkView.current = {
+						position: camera.position.clone(),
+						rotation: camera.quaternion.clone(),
+						fov: camera.fov,
+					};
+					interactionStore.closePanel();
+					interactionStore.setActiveStall(null);
+				}
+				keys.current = {};
+				velocity.current.set(0, 0);
+				transition.current = {
+					kind: returning ? "return" : "enter",
+					elapsed: 0,
+					duration: overviewDuration(OVERVIEW_DURATION),
+				};
+				onViewChange(returning ? "to-walk" : "to-overview");
+			},
+			changeAngle() {
+				if (!walkView.current || transition.current) return;
+				const previousWall = wallIndex.current;
+				wallIndex.current = (previousWall + 1) % overviews.length;
+				transition.current = {
+					kind: "angle",
+					previousWall,
+					elapsed: 0,
+					duration: overviewDuration(ANGLE_CHANGE_DURATION),
+				};
+				onViewChange("changing-angle");
+			},
+		}),
+		[camera, onViewChange, overviews.length],
+	);
 
 	const blockers = useMemo<CollisionRect[]>(
 		() =>
@@ -487,10 +575,12 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 		let lastY = 0;
 
 		const toggleLook = () => {
+			if (walkView.current) return;
 			lookEnabled = !lookEnabled;
 		};
 		const onPointerDown = (event: PointerEvent) => {
 			if (
+				walkView.current ||
 				!lookEnabled ||
 				event.pointerType !== "mouse" ||
 				event.button !== 0
@@ -503,7 +593,7 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 			canvas.setPointerCapture(event.pointerId);
 		};
 		const onPointerMove = (event: PointerEvent) => {
-			if (event.pointerId !== lookPointerId) return;
+			if (walkView.current || event.pointerId !== lookPointerId) return;
 			const mx = THREE.MathUtils.clamp(event.clientX - lastX, -100, 100);
 			const my = THREE.MathUtils.clamp(event.clientY - lastY, -100, 100);
 			lastX = event.clientX;
@@ -541,7 +631,10 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 	useEffect(() => {
 		if (mode !== "walk") return;
 		const onDown = (event: KeyboardEvent) => {
+			if (walkView.current) return;
 			const key = event.key.toLowerCase();
+			if (key === " " && event.target instanceof HTMLButtonElement)
+				return;
 			if (
 				[
 					"arrowup",
@@ -576,6 +669,7 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 	useEffect(() => {
 		if (mode !== "walk") return;
 		const onMobileControl = (event: Event) => {
+			if (walkView.current) return;
 			const { key, pressed } = (
 				event as CustomEvent<{ key?: string; pressed?: boolean }>
 			).detail;
@@ -597,14 +691,14 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 		let lastY = 0;
 
 		const onPointerDown = (event: PointerEvent) => {
-			if (event.pointerType !== "touch") return;
+			if (walkView.current || event.pointerType !== "touch") return;
 			lookPointerId = event.pointerId;
 			lastX = event.clientX;
 			lastY = event.clientY;
 			canvas.setPointerCapture(event.pointerId);
 		};
 		const onPointerMove = (event: PointerEvent) => {
-			if (event.pointerId !== lookPointerId) return;
+			if (walkView.current || event.pointerId !== lookPointerId) return;
 			const mx = THREE.MathUtils.clamp(event.clientX - lastX, -100, 100);
 			const my = THREE.MathUtils.clamp(event.clientY - lastY, -100, 100);
 			lastX = event.clientX;
@@ -650,13 +744,86 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 		keys.current = {};
 		camera.position.set(x, y + EYE_HEIGHT, z);
 		camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
-	}, [camera, layout]);
+		onViewChange("walking");
+	}, [camera, layout, onViewChange]);
 
-	useFrame((_, rawDelta) => {
-		if (useOverviewStore.getState().mode !== "walk") return;
-
+	useFrame(({ camera }, rawDelta) => {
 		const player = playerRef.current;
 		if (!player) return;
+		const saved = walkView.current;
+		if (saved && camera instanceof THREE.PerspectiveCamera) {
+			const moving = transition.current;
+			const overview = overviews[wallIndex.current];
+			const overviewFov = overview.fovForAspect(camera.aspect);
+			if (!moving) {
+				if (camera.fov !== overviewFov) {
+					camera.fov = overviewFov;
+					camera.updateProjectionMatrix();
+				}
+				return;
+			}
+			moving.elapsed += rawDelta;
+			const progress =
+				moving.duration === 0
+					? 1
+					: Math.min(moving.elapsed / moving.duration, 1);
+			const returning = moving.kind === "return";
+			const amount = returning ? 1 - progress : progress;
+			const blend = THREE.MathUtils.smootherstep(amount, 0, 1);
+			if (moving.kind === "angle") {
+				const previous = overviews[moving.previousWall];
+				camera.position.lerpVectors(
+					previous.position,
+					overview.position,
+					blend,
+				);
+				camera.quaternion.slerpQuaternions(
+					previous.rotation,
+					overview.rotation,
+					blend,
+				);
+				camera.fov = THREE.MathUtils.lerp(
+					previous.fovForAspect(camera.aspect),
+					overviewFov,
+					blend,
+				);
+			} else {
+				// Climb before crossing the stalls, and descend only once back above the walker.
+				const across = THREE.MathUtils.smootherstep(amount, 0.3, 1);
+				const up = THREE.MathUtils.smootherstep(amount, 0, 0.5);
+				camera.position.lerpVectors(
+					saved.position,
+					overview.position,
+					across,
+				);
+				camera.position.y = THREE.MathUtils.lerp(
+					saved.position.y,
+					overview.position.y,
+					up,
+				);
+				camera.quaternion.slerpQuaternions(
+					saved.rotation,
+					overview.rotation,
+					blend,
+				);
+				camera.fov = THREE.MathUtils.lerp(
+					saved.fov,
+					overviewFov,
+					blend,
+				);
+			}
+			camera.updateProjectionMatrix();
+			if (progress === 1) {
+				transition.current = null;
+				if (returning) {
+					yaw.current = camera.rotation.y;
+					pitch.current = camera.rotation.x;
+					walkView.current = null;
+				}
+				onViewChange(returning ? "walking" : "overview");
+			}
+			return;
+		}
 
 		const delta = Math.min(rawDelta, 0.05);
 		// const k = keys.current;
@@ -765,7 +932,15 @@ function PlayerController({ layout }: { layout: HallLayout }) {
 	);
 }
 
-export default function HallScene({ layout }: { layout: HallLayout }) {
+export default function HallScene({
+	layout,
+	walking,
+	overviewControls,
+	onViewChange,
+}: HallCameraControls & {
+	layout: HallLayout;
+	walking: boolean;
+}) {
 	const modelCollisions = useMemo(() => new ModelCollisionRegistry(), []);
 	const bounds = useMemo(
 		() => ({
@@ -804,15 +979,17 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 				<meshStandardMaterial color="#f1f5f9" roughness={1} />
 			</mesh>
 			<HallFloorTexture floorSize={floorSize} floorCenter={floorCenter} />
-			<StallProximityTracker
-				stalls={layout.stalls}
-				frontOf={(s) =>
-					explicitStallFrontDirections[s.id] === "negative-z" ||
-					s.entrance_direction.toLowerCase().includes("negative")
-						? -1
-						: 1
-				}
-			/>
+			{walking && (
+				<StallProximityTracker
+					stalls={layout.stalls}
+					frontOf={(s) =>
+						explicitStallFrontDirections[s.id] === "negative-z" ||
+						s.entrance_direction.toLowerCase().includes("negative")
+							? -1
+							: 1
+					}
+				/>
+			)}
 
 			{layout.paths.map((path) => (
 				<PathRegion key={path.id} path={path} />
@@ -857,8 +1034,12 @@ export default function HallScene({ layout }: { layout: HallLayout }) {
 			</Suspense>
 			<HallWalls layout={layout} />
 			<Ceiling hall={layout.hall} />
-			<OverviewCamera bounds={bounds} />
-			<PlayerController layout={layout} />
+			<PlayerController
+				layout={layout}
+				walking={walking}
+				overviewControls={overviewControls}
+				onViewChange={onViewChange}
+			/>
 		</ModelCollisionContext.Provider>
 	);
 }

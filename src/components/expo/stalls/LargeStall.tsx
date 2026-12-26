@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import ExpoModel from "../world/ExpoModel";
 import LuxuryCorporateStall from "@/lib/expo/pavilions/luxury-corporate/LuxuryCorporateStall";
 import TechStall from "@/lib/expo/pavilions/techTheme/TechStall";
+import AxisStall from "@/lib/expo/pavilions/AxisStall/AxisStall";
 // import { Suspense } from "react";
 // import ExpoModel from "../world/ExpoModel";
 
@@ -24,7 +25,7 @@ export default function LargeStall({
 			/>
 		);
 	}
-	if (stall.id === "L3" || stall.id === "L1") {
+	if (stall.id === "L1") {
 		return (
 			<LuxuryCorporateStall
 				stall={stall}
@@ -34,9 +35,19 @@ export default function LargeStall({
 			/>
 		);
 	}
-	if (stall.id === "L5") {
+	if (stall.id === "L3") {
 		return (
 			<TechStall
+				stall={stall}
+				rotationY={rotationY}
+				size={size}
+				color={color}
+			/>
+		);
+	}
+	if (stall.id === "L5") {
+		return (
+			<AxisStall
 				stall={stall}
 				rotationY={rotationY}
 				size={size}
